@@ -1,0 +1,2044 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Zky3D Studio — Explore 3D, Converter JPG/PNG ke GLB &amp; AR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #0f1623;
+      --surface2: #161f30;
+      --border: #1e293b;
+      --border2: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --sky: #38bdf8;
+      --sky-dark: #0284c7;
+      --emerald: #10b981;
+      --emerald-dark: #059669;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-display { font-family: 'Outfit', sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .app { display: flex; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden; }
+    button, input, select { font-family: inherit; }
+    button { cursor: pointer; border: none; background: none; color: inherit; }
+
+    /* Top Bar */
+    .topbar {
+      z-index: 30; height: 52px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 0 12px; background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 8px; white-space: nowrap;
+      font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 16px; color: #fff;
+    }
+    .brand:hover { color: var(--sky); }
+    .mode-nav {
+      display: flex; align-items: center; gap: 4px; padding: 4px;
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    }
+    .mode-btn {
+      height: 32px; padding: 0 12px; border-radius: 7px; font-size: 12px; font-weight: 600;
+      color: #cbd5e1; white-space: nowrap; transition: 0.15s;
+    }
+    .mode-btn.active-sky { background: var(--sky); color: #020617; }
+    .mode-btn.active-ar { background: var(--emerald); color: #020617; }
+    .top-actions { display: flex; align-items: center; gap: 6px; }
+    .btn-outline {
+      height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border2);
+      background: var(--surface2); color: #e2e8f0; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .btn-outline:hover { border-color: #64748b; color: #fff; }
+    .btn-primary {
+      height: 34px; padding: 0 12px; border-radius: 8px; background: var(--sky-dark);
+      color: #fff; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .btn-primary:hover { background: #0ea5e9; }
+    .btn-emerald {
+      height: 34px; padding: 0 12px; border-radius: 8px; background: var(--emerald-dark);
+      color: #fff; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .btn-emerald:hover { background: var(--emerald); color: #020617; }
+
+    /* Main Stage */
+    .stage { position: relative; flex: 1; overflow: hidden; }
+    #ar-video {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; display: none;
+    }
+    #ar-fallback {
+      position: absolute; inset: 0; display: none;
+      background: radial-gradient(circle at 50% 45%, #1e293b 0%, #0b1120 75%);
+    }
+    #webgl-mount { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+    #pins-layer { position: absolute; inset: 0; z-index: 10; pointer-events: none; overflow: hidden; }
+    .pin-btn {
+      position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none;
+      min-width: 34px; height: 34px; padding: 0 10px; border-radius: 999px;
+      border: 2px solid var(--sky); background: rgba(15, 23, 42, 0.92); color: #fff;
+      font-size: 11px; font-weight: 700; display: flex; align-items: center; gap: 6px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    .pin-btn.active { background: var(--sky); color: #020617; }
+
+    .scene-badge {
+      position: absolute; top: 12px; left: 12px; z-index: 20; pointer-events: none;
+      max-width: 260px; padding: 8px 12px; border-radius: 12px;
+      background: rgba(15, 22, 35, 0.92); border: 1px solid var(--border);
+    }
+    .scene-badge .sub { font-size: 11px; font-weight: 600; color: var(--sky); }
+    .scene-badge .ttl { font-family: 'Outfit', sans-serif; font-size: 14px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .ann-card {
+      position: absolute; top: 70px; left: 12px; z-index: 20; max-width: 290px;
+      padding: 12px; border-radius: 12px; background: rgba(15, 22, 35, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.5); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      display: none;
+    }
+    .ann-card.open { display: block; }
+
+    .ar-overlay {
+      position: absolute; top: 12px; right: 12px; z-index: 20;
+      display: none; flex-wrap: wrap; gap: 6px; justify-content: flex-end;
+    }
+    .ar-overlay.open { display: flex; }
+
+    .banner-hint {
+      position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 22;
+      padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(245, 158, 11, 0.6); color: #fde68a;
+      display: none; pointer-events: none;
+    }
+    .banner-hint.open { display: block; }
+
+    /* Collapsible Bottom Dock (No backdrop-filter over WebGL!) */
+    .dock-wrap {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 0 8px 8px; pointer-events: none;
+    }
+    .dock-toggle {
+      pointer-events: auto; margin-bottom: 6px; height: 30px; padding: 0 14px;
+      border-radius: 999px; border: 1px solid var(--border2); background: var(--surface);
+      color: #e2e8f0; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    .dock-card {
+      pointer-events: auto; width: 100%; max-width: 940px; border-radius: 16px;
+      background: rgba(15, 22, 35, 0.96); border: 1px solid var(--border);
+      overflow: hidden; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+    }
+    .dock-wm {
+      border-top: 1px solid var(--border); background: #0b0f17; padding: 6px 12px;
+      text-align: center; font-size: 11px; font-weight: 500; color: var(--muted);
+    }
+    .dock-wm-pill {
+      pointer-events: auto; border-radius: 999px; border: 1px solid var(--border);
+      background: rgba(15, 22, 35, 0.92); padding: 4px 12px; font-size: 11px; color: #cbd5e1;
+      display: none;
+    }
+
+    .tabs-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border); padding: 4px 8px 0; overflow-x: auto;
+    }
+    .tab-list { display: flex; gap: 2px; }
+    .tab-btn {
+      height: 36px; padding: 0 11px; border-bottom: 2px solid transparent;
+      font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap;
+    }
+    .tab-btn.active { color: var(--sky); border-bottom-color: var(--sky); }
+    .tab-body { max-height: 215px; overflow-y: auto; padding: 12px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .scroll-x { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+    .asset-card {
+      min-width: 125px; flex-shrink: 0; padding: 9px 10px; border-radius: 10px;
+      background: var(--surface2); border: 1px solid var(--border); text-align: left;
+    }
+    .asset-card:hover { border-color: var(--sky); }
+    .item-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface2); margin-top: 6px;
+    }
+    .item-row.selected { border-color: var(--sky); background: rgba(14, 165, 233, 0.12); }
+
+    /* Inputs & Sliders */
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; height: 6px; border-radius: 999px;
+      background: #1e293b; outline: none; flex: 1;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+      background: var(--sky); border: 2px solid #0b0f17; cursor: pointer;
+    }
+    .field-input, .field-select {
+      width: 100%; height: 34px; border-radius: 8px; border: 1px solid var(--border2);
+      background: #0b0f17; color: #fff; padding: 0 10px; font-size: 12px; outline: none;
+    }
+    .field-input:focus, .field-select:focus { border-color: var(--sky); }
+    .swatch {
+      width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border2);
+    }
+    .swatch.active { border-color: #fff; transform: scale(1.12); }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.78);
+      display: none; align-items: center; justify-content: center; padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 780px; max-height: 92vh; display: flex; flex-direction: column;
+      border-radius: 16px; background: var(--surface); border: 1px solid var(--border); overflow: hidden;
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+    }
+    .modal-body { flex: 1; overflow-y: auto; padding: 16px 18px; }
+    .modal-foot {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 18px; border-top: 1px solid var(--border); background: #0b0f17;
+    }
+    .shape-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+    .shape-opt {
+      padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface2); text-align: left;
+    }
+    .shape-opt.active { border-color: var(--sky); background: rgba(14, 165, 233, 0.14); }
+    .hidden { display: none !important; }
+    .hide-sm { display: inline; }
+    @media (max-width: 640px) {
+      .hide-sm { display: none; }
+      .mode-btn { padding: 0 9px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <button class="brand" id="btn-open-explore-brand" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+      <span>Zky3D Studio</span>
+    </button>
+
+    <nav class="mode-nav" aria-label="Mode Aplikasi">
+      <button type="button" class="mode-btn active-sky" data-mode="explore">Explore</button>
+      <button type="button" class="mode-btn" data-mode="studio">Studio</button>
+      <button type="button" class="mode-btn" data-mode="ar">AR</button>
+    </nav>
+
+    <div class="top-actions">
+      <button type="button" class="btn-outline" id="btn-open-explore"><span class="hide-sm">Materi</span> 📂</button>
+      <button type="button" class="btn-outline" id="btn-open-guide"><span class="hide-sm">Tutorial</span> 🎬</button>
+      <button type="button" class="btn-primary" id="btn-open-share"><span class="hide-sm">Simpan / QR</span> 📲</button>
+    </div>
+  </header>
+
+  <!-- 3D / AR VIEWPORT -->
+  <main class="stage">
+    <video id="ar-video" playsinline muted autoplay></video>
+    <div id="ar-fallback"></div>
+    <div id="webgl-mount"></div>
+    <div id="pins-layer"></div>
+
+    <div class="scene-badge">
+      <div class="sub" id="badge-sub">Astronomi · Mode Explore</div>
+      <div class="ttl" id="badge-title">Tata Surya &amp; Orbit Planet</div>
+    </div>
+
+    <div class="ann-card" id="ann-card">
+      <div class="row" style="margin-bottom:6px">
+        <strong id="ann-card-title" style="font-size:13px"></strong>
+        <button type="button" id="ann-card-close" style="color:#94a3b8;font-size:15px">✕</button>
+      </div>
+      <p id="ann-card-desc" style="font-size:12px;color:#cbd5e1;line-height:1.5"></p>
+    </div>
+
+    <div class="banner-hint" id="place-pin-banner">
+      Ketuk permukaan objek 3D untuk memasang pin anotasi
+    </div>
+
+    <div class="ar-overlay" id="ar-overlay">
+      <button type="button" class="btn-outline" id="btn-ar-retry">🔄 Kamera</button>
+      <button type="button" class="btn-outline" id="btn-ar-reset">✨ Reset AR</button>
+      <button type="button" class="btn-primary" id="btn-ar-photo">📷 Foto AR</button>
+    </div>
+
+    <!-- COLLAPSIBLE BOTTOM DOCK -->
+    <div class="dock-wrap">
+      <button type="button" class="dock-toggle" id="btn-dock-toggle">▾ Sembunyikan Kontrol</button>
+      <div class="dock-card" id="dock-card">
+        <!-- EXPLORE DOCK -->
+        <div id="dock-explore" style="padding:12px 14px">
+          <div class="row">
+            <div style="display:flex;align-items:center;gap:8px">
+              <button type="button" class="btn-outline" id="btn-slide-prev">◀</button>
+              <div style="min-width:140px;max-width:280px">
+                <div class="font-mono" id="explore-slide-num" style="font-size:11px;color:#38bdf8">Slide 1 / 2</div>
+                <div id="explore-slide-title" style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Pandangan Utuh</div>
+              </div>
+              <button type="button" class="btn-outline" id="btn-slide-next">▶</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn-outline" id="btn-exp-img3d">🖼️ Foto → 3D</button>
+              <button type="button" class="btn-outline" id="btn-exp-materi">📂 Materi</button>
+              <button type="button" class="btn-primary" id="btn-exp-studio">🎛️ Edit Studio</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+            <span style="font-size:12px;color:#cbd5e1;white-space:nowrap">Bedah Lapisan</span>
+            <input type="range" id="range-explode-explore" min="0" max="1" step="0.01" value="0" />
+            <span class="font-mono" id="val-explode-explore" style="font-size:12px;color:#38bdf8;width:38px;text-align:right">0%</span>
+          </div>
+        </div>
+
+        <!-- AR DOCK -->
+        <div id="dock-ar" class="hidden" style="padding:12px 14px">
+          <div class="row">
+            <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:200px">
+              <span style="font-size:12px;color:#cbd5e1;white-space:nowrap">Skala AR</span>
+              <input type="range" id="range-ar-scale" min="0.4" max="2.0" step="0.05" value="0.85" />
+              <span class="font-mono" id="val-ar-scale" style="font-size:12px;color:#10b981;width:44px;text-align:right">0.85x</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:200px">
+              <span style="font-size:12px;color:#cbd5e1;white-space:nowrap">Bedah AR</span>
+              <input type="range" id="range-explode-ar" min="0" max="1" step="0.01" value="0" />
+              <span class="font-mono" id="val-explode-ar" style="font-size:12px;color:#38bdf8;width:38px;text-align:right">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- STUDIO DOCK -->
+        <div id="dock-studio" class="hidden">
+          <div class="tabs-bar">
+            <div class="tab-list">
+              <button type="button" class="tab-btn active" data-tab="objects">+ Objek</button>
+              <button type="button" class="tab-btn" data-tab="edit">🎛️ Edit</button>
+              <button type="button" class="tab-btn" data-tab="annotations">📍 Anotasi</button>
+              <button type="button" class="tab-btn" data-tab="slides">🎞️ Slide</button>
+              <button type="button" class="tab-btn" data-tab="perf">⚡ Kinerja HP</button>
+            </div>
+            <span class="font-mono hide-sm" id="fps-readout" style="font-size:11px;color:#94a3b8;padding-right:8px">60 FPS</span>
+          </div>
+
+          <div class="tab-body">
+            <!-- TAB OBJECTS -->
+            <div id="tab-objects">
+              <div class="row" style="margin-bottom:10px">
+                <span style="font-size:12px;font-weight:600;color:#cbd5e1">Tambah 3D, Ubah JPG/PNG → 3D, atau Upload .GLB</span>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn-primary" id="btn-open-img3d">🖼️ Ubah JPG/PNG → 3D (.GLB)</button>
+                  <button type="button" class="btn-emerald" id="btn-upload-glb">⬆️ Upload .GLB</button>
+                  <input type="file" id="input-glb-file" accept=".glb,.gltf" class="hidden" />
+                </div>
+              </div>
+              <div class="scroll-x" id="asset-catalog-strip"></div>
+              <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)">
+                <div style="font-size:11px;color:#94a3b8">Objek di Scene (<span id="scene-obj-count">0</span>)</div>
+                <div id="scene-obj-list"></div>
+              </div>
+            </div>
+
+            <!-- TAB EDIT -->
+            <div id="tab-edit" class="hidden">
+              <div id="edit-empty" style="text-align:center;padding:16px;font-size:12px;color:#94a3b8">
+                Pilih objek 3D di viewport atau dari tab Objek.
+              </div>
+              <div id="edit-panel" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+                <div class="row">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <strong id="edit-obj-name" style="font-size:12px">Objek</strong>
+                    <button type="button" class="btn-emerald" id="btn-export-selected-glb" style="height:28px;font-size:11px;padding:0 10px">⬇️ Ekspor .GLB</button>
+                  </div>
+                  <div style="display:flex;gap:4px;background:var(--surface2);padding:3px;border-radius:8px;border:1px solid var(--border)">
+                    <button type="button" class="mode-btn active-sky" data-tmode="translate" style="height:26px;font-size:11px">Geser</button>
+                    <button type="button" class="mode-btn" data-tmode="rotate" style="height:26px;font-size:11px">Putar</button>
+                    <button type="button" class="mode-btn" data-tmode="scale" style="height:26px;font-size:11px">Skala</button>
+                  </div>
+                </div>
+
+                <!-- Image 3D Inline Controls -->
+                <div id="edit-img3d-box" class="hidden grid-2" style="padding:8px;border-radius:8px;border:1px solid rgba(56,189,248,0.35);background:rgba(14,165,233,0.08)">
+                  <label style="display:flex;align-items:center;gap:8px;font-size:12px">
+                    <span style="width:74px;flex-shrink:0">Gaya 3D</span>
+                    <select id="edit-img3d-shape" class="field-select" style="height:30px">
+                      <option value="relief">Relief 3D</option>
+                      <option value="voxel">Voxel 3D</option>
+                      <option value="medallion">Medali 3D</option>
+                      <option value="cylinder">Silinder 360°</option>
+                    </select>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:8px;font-size:12px">
+                    <span style="width:74px;flex-shrink:0">Kedalaman</span>
+                    <input type="range" id="edit-img3d-depth" min="0.08" max="0.85" step="0.02" value="0.45" />
+                    <span class="font-mono" id="val-img3d-depth" style="width:36px;text-align:right;color:#38bdf8">0.45</span>
+                  </label>
+                </div>
+
+                <div class="grid-3">
+                  <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1">
+                    <span style="width:52px">Pos X</span>
+                    <input type="range" id="edit-pos-x" min="-5" max="5" step="0.1" value="0" />
+                    <span class="font-mono" id="val-pos-x" style="width:34px;text-align:right">0.0</span>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1">
+                    <span style="width:52px">Pos Z</span>
+                    <input type="range" id="edit-pos-z" min="-5" max="5" step="0.1" value="0" />
+                    <span class="font-mono" id="val-pos-z" style="width:34px;text-align:right">0.0</span>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1">
+                    <span style="width:52px">Ukuran</span>
+                    <input type="range" id="edit-scale" min="0.3" max="2.5" step="0.05" value="1" />
+                    <span class="font-mono" id="val-scale" style="width:34px;text-align:right">1.0x</span>
+                  </label>
+                </div>
+
+                <div class="row" style="padding-top:8px;border-top:1px solid var(--border)">
+                  <div id="color-swatches" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+                  <div style="display:flex;gap:6px;align-items:center">
+                    <select id="edit-anim" class="field-select" style="width:auto;height:32px">
+                      <option value="none">Animasi: Diam</option>
+                      <option value="spin">Animasi: Putar</option>
+                      <option value="float">Animasi: Melayang</option>
+                      <option value="pulse">Animasi: Denyut</option>
+                      <option value="orbit">Animasi: Orbit</option>
+                    </select>
+                    <button type="button" class="btn-outline" id="btn-wireframe" style="height:32px">Wireframe</button>
+                  </div>
+                </div>
+
+                <div class="grid-3">
+                  <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1">
+                    <span style="width:56px">Explode</span>
+                    <input type="range" id="edit-explode" min="0" max="1" step="0.01" value="0" />
+                    <span class="font-mono" id="val-explode" style="width:36px;text-align:right">0%</span>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1">
+                    <span style="width:56px">Kilap</span>
+                    <input type="range" id="edit-rough" min="0.05" max="1" step="0.05" value="0.4" />
+                    <span class="font-mono" id="val-rough" style="width:36px;text-align:right">0.4</span>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1">
+                    <span style="width:56px">Logam</span>
+                    <input type="range" id="edit-metal" min="0" max="1" step="0.05" value="0.2" />
+                    <span class="font-mono" id="val-metal" style="width:36px;text-align:right">0.2</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB ANNOTATIONS -->
+            <div id="tab-annotations" class="hidden">
+              <div class="row" style="margin-bottom:8px">
+                <span style="font-size:12px;color:#cbd5e1">Pin Anotasi Materi (<span id="ann-count">0</span>)</span>
+                <button type="button" class="btn-primary" id="btn-toggle-pin-mode">📍 Ketuk Model untuk Tambah Pin</button>
+              </div>
+              <div id="ann-list"></div>
+            </div>
+
+            <!-- TAB SLIDES -->
+            <div id="tab-slides" class="hidden">
+              <div class="row" style="margin-bottom:8px">
+                <span style="font-size:12px;color:#cbd5e1">Slide Presentasi (<span id="slide-count">0</span>)</span>
+                <button type="button" class="btn-primary" id="btn-record-slide">+ Rekam Sudut Kamera</button>
+              </div>
+              <div class="scroll-x" id="slide-list"></div>
+            </div>
+
+            <!-- TAB PERF -->
+            <div id="tab-perf" class="hidden">
+              <div class="row" style="margin-bottom:10px">
+                <div>
+                  <div style="font-size:12px;font-weight:700">Optimasi Anti-Lag HP</div>
+                  <div class="font-mono" id="perf-gpu-info" style="font-size:11px;color:#94a3b8">Render on Demand Aktif</div>
+                </div>
+                <div style="display:flex;gap:4px;background:var(--surface2);padding:3px;border-radius:8px;border:1px solid var(--border)">
+                  <button type="button" class="mode-btn" data-quality="eco" style="height:28px">Hemat HP</button>
+                  <button type="button" class="mode-btn active-ar" data-quality="auto" style="height:28px">Auto</button>
+                  <button type="button" class="mode-btn" data-quality="ultra" style="height:28px">Ultra</button>
+                </div>
+              </div>
+              <div class="row" style="padding-top:8px;border-top:1px solid var(--border)">
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn-outline" data-bg="studio_dark">Gelap</button>
+                  <button type="button" class="btn-outline" data-bg="studio_light">Terang</button>
+                  <button type="button" class="btn-outline" data-bg="blueprint">Blueprint</button>
+                  <button type="button" class="btn-outline" data-bg="sunset_horizon">Senja</button>
+                </div>
+                <div style="display:flex;gap:6px">
+                  <button type="button" class="btn-outline" id="btn-reset-cam">Reset Kamera</button>
+                  <button type="button" class="btn-primary" id="btn-capture-png">📷 Foto PNG</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dock-wm">© 2026 zkydev · IG: @pandurizkyprasistyo</div>
+      </div>
+      <div class="dock-wm-pill" id="dock-wm-pill">© 2026 zkydev · IG: @pandurizkyprasistyo</div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL: KONVERTER JPG/PNG KE 3D (.GLB) TANPA TOKEN AI -->
+<div class="modal-backdrop" id="modal-img3d">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <h2 class="font-display" style="font-size:16px">Konverter JPG / PNG → Model 3D (.GLB)</h2>
+        <p style="font-size:11px;color:#94a3b8">Ubah foto biasa jadi ruang 3D, warna, tekstur PBR &amp; animasi · 100% Tanpa Token AI</p>
+      </div>
+      <button type="button" class="btn-outline" data-close="modal-img3d">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px">
+      <div class="row" style="padding:10px;border-radius:10px;background:var(--surface2);border:1px solid var(--border)">
+        <div style="display:flex;gap:8px;align-items:center">
+          <button type="button" class="btn-primary" id="btn-pick-img3d">⬆️ Pilih Foto JPG / PNG</button>
+          <input type="file" id="input-img3d-file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <span style="font-size:11px;color:#94a3b8">Coba instan:</span>
+          <button type="button" class="btn-outline" data-sample="topo" style="height:28px;font-size:11px">Topografi</button>
+          <button type="button" class="btn-outline" data-sample="emblem" style="height:28px;font-size:11px">Emblem PNG</button>
+          <button type="button" class="btn-outline" data-sample="cell" style="height:28px;font-size:11px">Sel Biologi</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div style="padding:10px;border-radius:10px;background:#0b0f17;border:1px solid var(--border)">
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:6px">Foto Sumber (Warna &amp; Tekstur)</div>
+          <div style="height:140px;display:flex;align-items:center;justify-content:center;background:#020617;border-radius:8px;overflow:hidden">
+            <img id="img3d-src-preview" alt="Preview" style="max-width:100%;max-height:100%;object-fit:contain" />
+          </div>
+        </div>
+        <div style="padding:10px;border-radius:10px;background:#0b0f17;border:1px solid var(--border)">
+          <div class="row" style="font-size:11px;color:#94a3b8;margin-bottom:6px">
+            <span>Peta Kedalaman 3D (Heightmap)</span>
+            <span class="font-mono" style="color:#10b981">Terang = Timbul</span>
+          </div>
+          <div style="height:140px;display:flex;align-items:center;justify-content:center;background:#020617;border-radius:8px;overflow:hidden">
+            <img id="img3d-height-preview" alt="Heightmap" style="max-width:100%;max-height:100%;object-fit:contain" />
+          </div>
+        </div>
+      </div>
+
+      <label style="font-size:12px;color:#cbd5e1">
+        Nama Model 3D
+        <input type="text" id="img3d-name" class="field-input" value="Peta Topografi 3D" style="margin-top:4px" />
+      </label>
+
+      <div>
+        <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px">Bentuk Ruang 3D</div>
+        <div class="shape-grid" id="img3d-shape-grid">
+          <button type="button" class="shape-opt active" data-shape="relief">
+            <div style="font-size:12px;font-weight:700">Relief 3D</div>
+            <div style="font-size:10px;color:#94a3b8;margin-top:2px">Permukaan timbul + normal map &amp; bingkai solid</div>
+          </button>
+          <button type="button" class="shape-opt" data-shape="voxel">
+            <div style="font-size:12px;font-weight:700">Voxel 3D</div>
+            <div style="font-size:10px;color:#94a3b8;margin-top:2px">Kubus 3D berjenjang warna ala Tinkercad</div>
+          </button>
+          <button type="button" class="shape-opt" data-shape="medallion">
+            <div style="font-size:12px;font-weight:700">Medali / Koin</div>
+            <div style="font-size:10px;color:#94a3b8;margin-top:2px">Cakram emas 3D dengan ukiran foto timbul</div>
+          </button>
+          <button type="button" class="shape-opt" data-shape="cylinder">
+            <div style="font-size:12px;font-weight:700">Silinder 360°</div>
+            <div style="font-size:10px;color:#94a3b8;margin-top:2px">Tabung litofan 360° yang bisa diputar</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="padding:12px;border-radius:10px;background:var(--surface2);border:1px solid var(--border)">
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px">
+          <span style="width:96px;flex-shrink:0">Kedalaman 3D</span>
+          <input type="range" id="img3d-depth" min="0.08" max="0.85" step="0.02" value="0.45" />
+          <span class="font-mono" id="img3d-depth-val" style="width:38px;text-align:right;color:#38bdf8">0.45</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px">
+          <span style="width:96px;flex-shrink:0">Haluskan Kontur</span>
+          <input type="range" id="img3d-smooth" min="0" max="3" step="1" value="1" />
+          <span class="font-mono" id="img3d-smooth-val" style="width:38px;text-align:right;color:#38bdf8">1x</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px">
+          <span style="width:96px;flex-shrink:0">Animasi Bawaan</span>
+          <select id="img3d-anim" class="field-select">
+            <option value="spin">Putar 360° (Turntable)</option>
+            <option value="float">Melayang Halus</option>
+            <option value="pulse">Denyut 3D</option>
+            <option value="orbit">Orbit Lambat</option>
+            <option value="none">Diam (Statis)</option>
+          </select>
+        </label>
+        <div style="display:flex;align-items:center;gap:14px;font-size:12px">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+            <input type="checkbox" id="img3d-invert" /> Balik Timbul
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+            <input type="checkbox" id="img3d-rmbg" /> Hapus Latar
+          </label>
+        </div>
+      </div>
+      <div id="img3d-status" style="font-size:12px;color:#34d399;display:none"></div>
+    </div>
+    <div class="modal-foot">
+      <span style="font-size:11px;color:#94a3b8">© 2026 zkydev · IG: @pandurizkyprasistyo</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn-emerald" id="btn-img3d-download-glb">⬇️ Unduh File .GLB</button>
+        <button type="button" class="btn-primary" id="btn-img3d-insert">✨ Masukkan ke Studio &amp; AR</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: EXPLORE MATERI -->
+<div class="modal-backdrop" id="modal-explore">
+  <div class="modal-box" style="max-width:720px">
+    <div class="modal-head">
+      <div>
+        <h2 class="font-display" style="font-size:16px">Pustaka Materi 3D &amp; Proyek Tersimpan</h2>
+        <p style="font-size:11px;color:#94a3b8">Pilih materi siap pakai atau buat kanvas baru</p>
+      </div>
+      <button type="button" class="btn-outline" data-close="modal-explore">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px">
+      <button type="button" class="btn-primary" id="btn-blank-project" style="justify-content:center">+ Buat Proyek Kanvas Kosong</button>
+      <div class="grid-2" id="presets-grid"></div>
+      <div id="saved-projects-wrap" class="hidden">
+        <div style="font-size:12px;font-weight:700;margin:8px 0 6px;color:#38bdf8">Proyek Tersimpan di Perangkat</div>
+        <div class="grid-2" id="saved-projects-grid"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span style="font-size:11px;color:#94a3b8">© 2026 zkydev · IG: @pandurizkyprasistyo</span>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: VIDEO TUTORIAL INTERAKTIF -->
+<div class="modal-backdrop" id="modal-guide">
+  <div class="modal-box" style="max-width:760px">
+    <div class="modal-head">
+      <div>
+        <h2 class="font-display" style="font-size:16px">Video Tutorial &amp; Cara Kerja Zky3D Studio</h2>
+        <p style="font-size:11px;color:#94a3b8">Pedoman penggunaan + perekam video tutorial (.WEBM)</p>
+      </div>
+      <button type="button" class="btn-outline" data-close="modal-guide">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px">
+      <canvas id="tut-canvas" width="960" height="540" style="width:100%;aspect-ratio:16/9;border-radius:10px;border:1px solid var(--border);background:#020617"></canvas>
+      <div class="row">
+        <div style="display:flex;gap:6px;flex-wrap:wrap" id="tut-chapters"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn-primary" id="btn-tut-play">▶ Putar / Jeda</button>
+          <button type="button" class="btn-emerald" id="btn-tut-record">⬇️ Rekam &amp; Unduh Video</button>
+        </div>
+      </div>
+      <div id="tut-status" style="font-size:11px;color:#94a3b8"></div>
+    </div>
+    <div class="modal-foot">
+      <span style="font-size:11px;color:#94a3b8">© 2026 zkydev · IG: @pandurizkyprasistyo</span>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: SIMPAN / QR / JSON -->
+<div class="modal-backdrop" id="modal-share">
+  <div class="modal-box" style="max-width:440px">
+    <div class="modal-head">
+      <div>
+        <h2 class="font-display" style="font-size:16px">Simpan, Ekspor JSON &amp; QR Code</h2>
+        <p id="share-proj-name" style="font-size:11px;color:#94a3b8"></p>
+      </div>
+      <button type="button" class="btn-outline" data-close="modal-share">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;align-items:center">
+      <img id="qr-img" alt="QR Code" style="width:180px;height:180px;border-radius:10px;background:#fff;padding:6px" />
+      <p style="font-size:11px;color:#94a3b8;text-align:center">Pindai QR untuk membuka halaman ini di HP</p>
+      <div class="grid-2" style="width:100%">
+        <button type="button" class="btn-primary" id="btn-save-local" style="justify-content:center">💾 Simpan di Browser</button>
+        <button type="button" class="btn-outline" id="btn-share-png" style="justify-content:center">📷 Screenshot PNG</button>
+        <button type="button" class="btn-outline" id="btn-export-json" style="justify-content:center">⬇️ Ekspor JSON</button>
+        <button type="button" class="btn-outline" id="btn-import-json" style="justify-content:center">⬆️ Impor JSON</button>
+        <input type="file" id="input-json-file" accept=".json,application/json" class="hidden" />
+      </div>
+      <div id="share-status" style="font-size:12px;color:#10b981"></div>
+    </div>
+    <div class="modal-foot">
+      <span style="font-size:11px;color:#94a3b8">© 2026 zkydev · IG: @pandurizkyprasistyo</span>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import QRCode from 'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm';
+
+const STORAGE_KEY = 'zky3d_studio_standalone_v1';
+
+const ASSET_CATALOG = [
+  { type: 'solar_system', label: 'Tata Surya', subject: 'Astronomi', color: '#f59e0b', roughness: 0.45, metalness: 0.15, anim: 'orbit' },
+  { type: 'dna_helix', label: 'Heliks DNA', subject: 'Biologi', color: '#0ea5e9', roughness: 0.35, metalness: 0.25, anim: 'spin' },
+  { type: 'volcano', label: 'Gunung Berapi', subject: 'Geologi', color: '#78716c', roughness: 0.85, metalness: 0.05, anim: 'pulse' },
+  { type: 'eukaryotic_cell', label: 'Sel Eukariotik', subject: 'Biologi Sel', color: '#10b981', roughness: 0.4, metalness: 0.1, anim: 'float' },
+  { type: 'modern_pavilion', label: 'Paviliun Modern', subject: 'Arsitektur', color: '#cbd5e1', roughness: 0.45, metalness: 0.25, anim: 'none' },
+  { type: 'planetary_gearbox', label: 'Roda Gigi Planet', subject: 'Teknik Mesin', color: '#94a3b8', roughness: 0.22, metalness: 0.88, anim: 'spin' },
+  { type: 'microscope', label: 'Mikroskop Lab', subject: 'Lab', color: '#e2e8f0', roughness: 0.3, metalness: 0.65, anim: 'none' },
+  { type: 'rocket', label: 'Roket Antariksa', subject: 'Dirgantara', color: '#f8fafc', roughness: 0.32, metalness: 0.55, anim: 'float' },
+  { type: 'pedestal', label: 'Alas Pameran', subject: 'Display', color: '#334155', roughness: 0.35, metalness: 0.6, anim: 'none' },
+  { type: 'prism_cube', label: 'Kubus Prisma', subject: 'Geometri', color: '#38bdf8', roughness: 0.2, metalness: 0.7, anim: 'spin' },
+];
+
+const PRESETS = [
+  {
+    id: 'preset-solar', title: 'Tata Surya & Orbit Planet', subject: 'Astronomi',
+    description: 'Simulasi Matahari, planet berorbit, dan cincin Saturnus.', backgroundPreset: 'studio_dark',
+    objects: [{ id: 'o1', name: 'Tata Surya', assetType: 'solar_system', position: [0,0,0], rotation: [0,0,0], scale: [1,1,1], color: '#f59e0b', roughness: 0.4, metalness: 0.2, wireframe: false, animation: 'orbit', exploded: 0, visible: true }],
+    annotations: [
+      { id: 'a1', title: '1. Matahari (Inti Bintang)', description: 'Pusat gravitasi sistem tata surya dengan fusi nuklir hidrogen.', position: [0, 1.35, 0], color: '#f59e0b' },
+      { id: 'a2', title: '2. Planet Bercincin', description: 'Planet gas raksasa dengan cincin es dan batuan.', position: [1.55, 0.9, 0.3], color: '#38bdf8' },
+    ],
+    slides: [
+      { id: 's1', title: 'Pandangan Tata Surya', cameraPos: [4.2, 2.8, 4.6], targetPos: [0, 0.9, 0], exploded: 0 },
+      { id: 's2', title: 'Bedah Bidang Orbit', cameraPos: [3.2, 3.8, 2.6], targetPos: [0, 0.8, 0], exploded: 0.65 },
+    ]
+  },
+  {
+    id: 'preset-dna', title: 'Struktur Heliks Ganda DNA', subject: 'Biologi Molekuler',
+    description: 'Model 3D tulang punggung gula-fosfat & pasangan basa A-T / G-C.', backgroundPreset: 'blueprint',
+    objects: [{ id: 'o1', name: 'Heliks DNA', assetType: 'dna_helix', position: [0,0,0], rotation: [0,0,0], scale: [1,1,1], color: '#0ea5e9', roughness: 0.35, metalness: 0.25, wireframe: false, animation: 'spin', exploded: 0, visible: true }],
+    annotations: [
+      { id: 'a1', title: '1. Tulang Punggung Gula-Fosfat', description: 'Dua rantai antiparalel yang membentuk pilinan ganda.', position: [0.45, 1.5, 0], color: '#38bdf8' },
+      { id: 'a2', title: '2. Pasangan Basa Nitrogen', description: 'Adenin-Timin & Guanin-Sitosin dihubungkan ikatan hidrogen.', position: [0, 0.95, 0.15], color: '#10b981' },
+    ],
+    slides: [
+      { id: 's1', title: 'Heliks Ganda Utuh', cameraPos: [3.4, 2.0, 3.8], targetPos: [0, 1.0, 0], exploded: 0 },
+      { id: 's2', title: 'Pisahkan Rantai DNA', cameraPos: [3.8, 1.6, 2.8], targetPos: [0, 1.0, 0], exploded: 0.85 },
+    ]
+  },
+  {
+    id: 'preset-volcano', title: 'Penampang Gunung Berapi', subject: 'Geologi',
+    description: 'Struktur dapur magma, pipa kawah, dan lapisan batuan vulkanik.', backgroundPreset: 'sunset_horizon',
+    objects: [{ id: 'o1', name: 'Gunung Berapi', assetType: 'volcano', position: [0,0,0], rotation: [0,0,0], scale: [1,1,1], color: '#78716c', roughness: 0.85, metalness: 0.05, wireframe: false, animation: 'pulse', exploded: 0, visible: true }],
+    annotations: [
+      { id: 'a1', title: '1. Dapur Magma', description: 'Reservoir batuan cair bertekanan tinggi di bawah kerak.', position: [0, 0.32, 0.5], color: '#ef4444' },
+      { id: 'a2', title: '2. Kawah Utama', description: 'Bukaan puncak tempat lava, gas, dan abu vulkanik keluar.', position: [0, 1.75, 0], color: '#f59e0b' },
+    ],
+    slides: [
+      { id: 's1', title: 'Morfologi Gunung', cameraPos: [4.1, 2.4, 4.1], targetPos: [0, 0.9, 0], exploded: 0 },
+      { id: 's2', title: 'Bedah Dapur Magma', cameraPos: [3.6, 1.8, 3.6], targetPos: [0, 0.85, 0], exploded: 0.8 },
+    ]
+  },
+  {
+    id: 'preset-gear', title: 'Transmisi Roda Gigi Planet', subject: 'Teknik Mesin',
+    description: 'Sun gear, 3 planet gear, dan ring gear dengan kinematika putar.', backgroundPreset: 'studio_dark',
+    objects: [{ id: 'o1', name: 'Planetary Gearbox', assetType: 'planetary_gearbox', position: [0,0,0], rotation: [0,0,0], scale: [1,1,1], color: '#94a3b8', roughness: 0.22, metalness: 0.88, wireframe: false, animation: 'spin', exploded: 0, visible: true }],
+    annotations: [
+      { id: 'a1', title: '1. Sun Gear (Roda Matahari)', description: 'Roda gigi penggerak pusat bermaterial baja.', position: [0, 0.85, 0], color: '#f59e0b' },
+      { id: 'a2', title: '2. Planet Gears', description: 'Tiga roda gigi satelit penyeimbang torsi.', position: [0.68, 0.8, 0], color: '#38bdf8' },
+    ],
+    slides: [
+      { id: 's1', title: 'Rakitan Transmisi', cameraPos: [3.2, 2.8, 3.2], targetPos: [0, 0.55, 0], exploded: 0 },
+      { id: 's2', title: 'Komponen Terurai', cameraPos: [3.6, 2.4, 3.6], targetPos: [0, 0.7, 0], exploded: 0.9 },
+    ]
+  },
+];
+
+// ================= STATE =================
+let mode = 'explore';
+let quality = 'auto';
+let transformMode = 'translate';
+let placingAnnotation = false;
+let dockCollapsed = false;
+let arScale = 0.85;
+let selectedObjId = 'o1';
+let selectedAnnId = null;
+let activeSlideIndex = 0;
+let project = JSON.parse(JSON.stringify(PRESETS[0]));
+let savedProjects = [];
+try { savedProjects = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch {}
+
+const BG_THEMES = {
+  studio_dark: { bg: 0x0b0f17, density: 0.04 },
+  studio_light: { bg: 0xeef2f6, density: 0.03 },
+  blueprint: { bg: 0x09192f, density: 0.035 },
+  sunset_horizon: { bg: 0x1c192b, density: 0.035 },
+};
+
+// ================= THREE.JS ENGINE =================
+const detectSoftwareGl = () => {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2') || c.getContext('webgl');
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+  } catch { return true; }
+};
+
+const isSoftwareGl = detectSoftwareGl();
+const mount = document.getElementById('webgl-mount');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(48, mount.clientWidth / mount.clientHeight, 0.1, 120);
+camera.position.set(4.2, 2.8, 4.6);
+
+const renderer = new THREE.WebGLRenderer({ antialias: !isSoftwareGl, alpha: true, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setSize(mount.clientWidth, mount.clientHeight);
+renderer.shadowMap.enabled = !isSoftwareGl;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+mount.appendChild(renderer.domElement);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+pmrem.dispose();
+
+scene.add(new THREE.HemisphereLight(0xc7d2fe, 0x334155, 0.9));
+const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.9);
+keyLight.position.set(5, 8, 5);
+keyLight.castShadow = !isSoftwareGl;
+keyLight.shadow.mapSize.set(isSoftwareGl ? 512 : 1024, isSoftwareGl ? 512 : 1024);
+keyLight.shadow.bias = -0.0005;
+keyLight.shadow.normalBias = 0.02;
+scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.85);
+rimLight.position.set(-5, 4, -6);
+scene.add(rimLight);
+
+const gridHelper = new THREE.GridHelper(24, 24, 0x334155, 0x1e293b);
+scene.add(gridHelper);
+
+const arReticle = new THREE.Group();
+const outerRing = new THREE.Mesh(new THREE.RingGeometry(0.85, 0.95, 48), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+outerRing.rotation.x = -Math.PI / 2;
+const innerRing = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.23, 32), new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+innerRing.rotation.x = -Math.PI / 2;
+arReticle.add(outerRing, innerRing);
+arReticle.position.y = 0.004;
+arReticle.visible = false;
+scene.add(arReticle);
+
+const worldRoot = new THREE.Group();
+scene.add(worldRoot);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = !isSoftwareGl;
+controls.dampingFactor = 0.07;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 1.2;
+controls.maxDistance = 24;
+controls.target.set(0, 0.9, 0);
+
+const transformControls = new TransformControls(camera, renderer.domElement);
+transformControls.setSize(0.85);
+scene.add(typeof transformControls.getHelper === 'function' ? transformControls.getHelper() : transformControls);
+
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(dracoLoader);
+
+// Cached shadow texture
+let shadowTexCache = null;
+function getShadowTex() {
+  if (shadowTexCache) return shadowTexCache;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64,64,6,64,64,62);
+  g.addColorStop(0, 'rgba(0,0,0,0.65)');
+  g.addColorStop(0.55, 'rgba(0,0,0,0.22)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0,0,128,128);
+  shadowTexCache = new THREE.CanvasTexture(c);
+  return shadowTexCache;
+}
+
+// ================= PROCEDURAL 3D MODELS =================
+function tagPart(obj, dir, tintable = false) {
+  obj.userData.basePos = obj.position.clone();
+  obj.userData.explodeDir = new THREE.Vector3(...dir);
+  obj.traverse((c) => {
+    if (c.isMesh) {
+      c.castShadow = !isSoftwareGl;
+      c.receiveShadow = true;
+      if (tintable) c.userData.tintable = true;
+    }
+  });
+  return obj;
+}
+
+function makeGearShape(rOut, rIn, teeth) {
+  const s = new THREE.Shape();
+  const step = (Math.PI * 2) / teeth;
+  for (let i = 0; i < teeth; i++) {
+    const a0 = i * step;
+    const p1 = a0 + step * 0.2, p2 = a0 + step * 0.35, p3 = a0 + step * 0.65, p4 = a0 + step * 0.8;
+    if (i === 0) s.moveTo(Math.cos(a0)*rIn, Math.sin(a0)*rIn);
+    s.lineTo(Math.cos(p1)*rIn, Math.sin(p1)*rIn);
+    s.lineTo(Math.cos(p2)*rOut, Math.sin(p2)*rOut);
+    s.lineTo(Math.cos(p3)*rOut, Math.sin(p3)*rOut);
+    s.lineTo(Math.cos(p4)*rIn, Math.sin(p4)*rIn);
+  }
+  s.closePath();
+  const hole = new THREE.Path(); hole.absarc(0,0,rIn*0.42,0,Math.PI*2,true); s.holes.push(hole);
+  return s;
+}
+
+function buildProceduralAsset(type, opts) {
+  const g = new THREE.Group();
+  const mainColor = new THREE.Color(opts.color || '#38bdf8');
+  const matMain = () => new THREE.MeshStandardMaterial({ color: mainColor, roughness: opts.roughness, metalness: opts.metalness });
+
+  if (type === 'solar_system') {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95,1.08,0.12,32), new THREE.MeshStandardMaterial({ color:0x1e293b, roughness:0.45, metalness:0.65 }));
+    base.position.y = 0.06; g.add(tagPart(base, [0,-0.4,0]));
+    const sun = new THREE.Mesh(new THREE.SphereGeometry(0.42,24,20), new THREE.MeshStandardMaterial({ color: mainColor, emissive: mainColor, emissiveIntensity: 0.75, roughness: 0.35 }));
+    sun.position.y = 1.05; sun.userData.animateRole = 'sun_pulse'; g.add(tagPart(sun, [0,0.45,0], true));
+    [0.72, 1.05, 1.48, 1.88].forEach((r, idx) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 8, 48), new THREE.MeshStandardMaterial({ color:0x475569, roughness:0.5 }));
+      ring.rotation.x = Math.PI/2; ring.position.y = 1.05 + (idx-1.5)*0.03; g.add(tagPart(ring, [0, (idx-1.5)*0.22, 0]));
+      const piv = new THREE.Group(); piv.position.y = 1.05; piv.userData.animateRole = 'planet_orbit'; piv.userData.orbitSpeed = 1.5 - idx*0.25; piv.userData.orbitPhase = idx*1.4;
+      const pCols = [0x94a3b8, 0x38bdf8, 0xef4444, 0xfbbf24];
+      const pl = new THREE.Mesh(new THREE.SphereGeometry(0.08 + (idx===2?0.03:idx===3?0.06:0), 16, 14), new THREE.MeshStandardMaterial({ color: pCols[idx], roughness: 0.5 }));
+      pl.position.set(r, 0, 0); piv.add(pl);
+      if (idx === 3) {
+        const satRing = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.28, 28), new THREE.MeshStandardMaterial({ color:0xfde68a, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
+        satRing.rotation.x = Math.PI * 0.42; satRing.position.set(r, 0, 0); piv.add(satRing);
+      }
+      g.add(tagPart(piv, [0, 0.2*(idx+1), 0]));
+    });
+  } else if (type === 'dna_helix') {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.85,0.12,28), new THREE.MeshStandardMaterial({ color:0x1e293b, roughness:0.4, metalness:0.7 }));
+    base.position.y = 0.06; g.add(tagPart(base, [0,-0.4,0]));
+    for (let i = 0; i < 12; i++) {
+      const y = 0.25 + i * 0.16, a = i * 0.55;
+      const x1 = Math.cos(a)*0.45, z1 = Math.sin(a)*0.45;
+      const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.065,14,12), matMain());
+      s1.position.set(x1, y, z1); g.add(tagPart(s1, [x1*0.6, 0, z1*0.6], true));
+      const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.065,14,12), new THREE.MeshStandardMaterial({ color:0x10b981, roughness:0.35, metalness:0.25 }));
+      s2.position.set(-x1, y, -z1); g.add(tagPart(s2, [-x1*0.6, 0, -z1*0.6]));
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.022,0.86,8), new THREE.MeshStandardMaterial({ color: i%2?0xf59e0b:0xf43f5e, roughness:0.4 }));
+      bar.position.set(0, y, 0); bar.rotation.z = Math.PI/2; bar.rotation.y = -a;
+      g.add(tagPart(bar, [0, (i-5.5)*0.08, 0]));
+    }
+  } else if (type === 'volcano') {
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 1.45, 1.65, 24, 1, false, 0, Math.PI*1.55), matMain());
+    cone.position.y = 0.85; g.add(tagPart(cone, [-0.35,0,0], true));
+    const chamber = new THREE.Mesh(new THREE.SphereGeometry(0.45,18,14), new THREE.MeshStandardMaterial({ color:0xef4444, emissive:0xea580c, emissiveIntensity:0.9 }));
+    chamber.scale.set(1.2, 0.7, 1.2); chamber.position.y = 0.35; g.add(tagPart(chamber, [0.35,-0.1,0.35]));
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.16,1.4,14), new THREE.MeshStandardMaterial({ color:0xf97316, emissive:0xf97316, emissiveIntensity:0.85 }));
+    pipe.position.y = 1.05; g.add(tagPart(pipe, [0, 0.65, 0]));
+  } else if (type === 'eukaryotic_cell') {
+    const outer = new THREE.Mesh(new THREE.SphereGeometry(1.0,28,20,0,Math.PI*1.35), new THREE.MeshStandardMaterial({ color:mainColor, roughness:0.4, side:THREE.DoubleSide }));
+    outer.position.y = 1.08; outer.rotation.y = -0.5; g.add(tagPart(outer, [-0.45,0,0], true));
+    const nuc = new THREE.Mesh(new THREE.SphereGeometry(0.34,20,16), new THREE.MeshStandardMaterial({ color:0x6366f1, roughness:0.35 }));
+    nuc.position.set(0.05,1.08,0.05); g.add(tagPart(nuc, [0.1,0.55,0.2]));
+    [[0.48,0.85,0.3],[-0.35,1.3,0.45],[0.3,1.45,-0.25]].forEach(([x,y,z]) => {
+      const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.09,0.22,6,12), new THREE.MeshStandardMaterial({ color:0xf59e0b, roughness:0.4 }));
+      m.position.set(x,y,z); m.rotation.z = 0.7; g.add(tagPart(m, [x*0.8, 0.25, z*0.8]));
+    });
+  } else if (type === 'modern_pavilion') {
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.6,0.16,2.0), new THREE.MeshStandardMaterial({ color:0x475569, roughness:0.8 }));
+    plinth.position.y = 0.08; g.add(tagPart(plinth, [0,-0.35,0]));
+    [[-1,-0.7],[1,-0.7],[-1,0.7],[1,0.7]].forEach(([x,z]) => {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.2,10), new THREE.MeshStandardMaterial({ color:0x0f172a, metalness:0.85, roughness:0.25 }));
+      c.position.set(x,0.75,z); g.add(tagPart(c, [x*0.25,0.2,z*0.25]));
+    });
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.8,0.14,2.1), matMain());
+    roof.position.y = 1.42; roof.rotation.z = -0.05; g.add(tagPart(roof, [0,0.85,0], true));
+  } else if (type === 'planetary_gearbox') {
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.38,0.14,32), new THREE.MeshStandardMaterial({ color:0x1e293b, roughness:0.5, metalness:0.7 }));
+    plate.position.y = 0.07; g.add(tagPart(plate, [0,-0.4,0]));
+    const ext = { depth:0.22, bevelEnabled:true, bevelThickness:0.02, bevelSize:0.015, bevelSegments:2 };
+    const sun = new THREE.Mesh(new THREE.ExtrudeGeometry(makeGearShape(0.42,0.32,12), ext), new THREE.MeshStandardMaterial({ color:0xf59e0b, roughness:0.22, metalness:0.88 }));
+    sun.rotation.x = -Math.PI/2; sun.position.y = 0.16; sun.userData.animateRole = 'sun_gear'; g.add(tagPart(sun, [0,0.65,0]));
+    for (let i=0; i<3; i++) {
+      const a = (i*Math.PI*2)/3;
+      const pg = new THREE.Mesh(new THREE.ExtrudeGeometry(makeGearShape(0.28,0.2,9), ext), matMain());
+      pg.rotation.x = -Math.PI/2; pg.position.set(Math.cos(a)*0.68, 0.16, Math.sin(a)*0.68);
+      pg.userData.animateRole = 'planet_gear'; g.add(tagPart(pg, [Math.cos(a)*0.55, 0.35, Math.sin(a)*0.55], true));
+    }
+  } else if (type === 'microscope') {
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.9,0.12,1.2), new THREE.MeshStandardMaterial({ color:0x1e293b, roughness:0.4, metalness:0.7 }));
+    foot.position.y = 0.06; g.add(tagPart(foot,[0,-0.3,0]));
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16,1.15,0.22), matMain());
+    arm.position.set(0,0.68,-0.35); g.add(tagPart(arm,[0,0.2,-0.35],true));
+    const stage = new THREE.Mesh(new THREE.BoxGeometry(0.65,0.06,0.65), new THREE.MeshStandardMaterial({ color:0x0f172a, roughness:0.3, metalness:0.8 }));
+    stage.position.set(0,0.62,0.05); g.add(tagPart(stage,[0,0,0.35]));
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,0.62,16), new THREE.MeshStandardMaterial({ color:0xf8fafc, roughness:0.25, metalness:0.75 }));
+    tube.position.set(0,1.18,0.06); tube.rotation.x = 0.22; g.add(tagPart(tube,[0,0.6,0.2]));
+  } else if (type === 'rocket') {
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.36,1.4,20), matMain());
+    body.position.y = 0.95; g.add(tagPart(body,[0,0.2,0],true));
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.32,0.58,20), new THREE.MeshStandardMaterial({ color:0xef4444, roughness:0.3 }));
+    nose.position.y = 1.94; g.add(tagPart(nose,[0,0.85,0]));
+    for(let i=0;i<3;i++){
+      const a = (i*Math.PI*2)/3;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05,0.42,0.32), new THREE.MeshStandardMaterial({ color:0xef4444 }));
+      fin.position.set(Math.cos(a)*0.36, 0.35, Math.sin(a)*0.36); fin.rotation.y = -a;
+      g.add(tagPart(fin,[Math.cos(a)*0.5, -0.1, Math.sin(a)*0.5]));
+    }
+  } else if (type === 'pedestal') {
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.82,0.2,28), matMain());
+    p1.position.y = 0.1; g.add(tagPart(p1,[0,-0.25,0],true));
+    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.58,0.62,0.7,28), new THREE.MeshStandardMaterial({ color:0x1e293b, roughness:0.35, metalness:0.65 }));
+    p2.position.y = 0.55; g.add(tagPart(p2,[0,0.25,0]));
+  } else {
+    const outer = new THREE.Mesh(new THREE.BoxGeometry(1.15,1.15,1.15), new THREE.MeshStandardMaterial({ color:0x334155, wireframe:true }));
+    outer.position.y = 0.62; g.add(tagPart(outer,[0,0.25,0]));
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.45,0), matMain());
+    core.position.y = 0.62; g.add(tagPart(core,[0,0.75,0],true));
+  }
+
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.5,2.5), new THREE.MeshBasicMaterial({ map: getShadowTex(), transparent:true, opacity:0.45, depthWrite:false }));
+  sh.rotation.x = -Math.PI/2; sh.position.y = 0.008; sh.userData.isContactShadow = true;
+  g.add(sh);
+  return g;
+}
+
+// ================= JPG/PNG TO 3D CONVERTER + GLB EXPORTER =================
+function loadImgEl(url) {
+  return new Promise((res, rej) => {
+    const img = new Image(); img.crossOrigin = 'anonymous';
+    img.onload = () => res(img); img.onerror = rej; img.src = url;
+  });
+}
+
+function blurFloat(src, w, h, passes) {
+  const cur = new Float32Array(src), nxt = new Float32Array(src.length);
+  for (let p = 0; p < passes; p++) {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let s = 0, c = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const ny = y+dy, nx = x+dx;
+        if (ny>=0 && ny<h && nx>=0 && nx<w) { s += cur[ny*w+nx]; c++; }
+      }
+      nxt[y*w+x] = s / c;
+    }
+    cur.set(nxt);
+  }
+  return cur;
+}
+
+function makeNormalTex(hmap, w, h, strength) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'); const im = ctx.createImageData(w, h);
+  const at = (x,y) => hmap[Math.max(0,Math.min(h-1,y))*w + Math.max(0,Math.min(w-1,x))];
+  for (let y=0; y<h; y++) for (let x=0; x<w; x++) {
+    const dX = (at(x+1,y-1)+2*at(x+1,y)+at(x+1,y+1)) - (at(x-1,y-1)+2*at(x-1,y)+at(x-1,y+1));
+    const dY = (at(x-1,y+1)+2*at(x,y+1)+at(x+1,y+1)) - (at(x-1,y-1)+2*at(x,y-1)+at(x+1,y-1));
+    let nx = -dX*strength, ny = dY*strength, nz = 1;
+    const len = Math.hypot(nx,ny,nz) || 1;
+    const k = (y*w+x)*4;
+    im.data[k] = Math.round(((nx/len)*0.5+0.5)*255);
+    im.data[k+1] = Math.round(((ny/len)*0.5+0.5)*255);
+    im.data[k+2] = Math.round(((nz/len)*0.5+0.5)*255);
+    im.data[k+3] = 255;
+  }
+  ctx.putImageData(im,0,0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
+}
+
+async function analyzeImage3D(cfg, cols, rows) {
+  const img = await loadImgEl(cfg.dataUrl);
+  const aspect = Math.max(0.45, Math.min(2.2, (img.naturalWidth||1)/(img.naturalHeight||1)));
+  const tMax = 512, tw = aspect>=1 ? tMax : Math.round(tMax*aspect), th = aspect>=1 ? Math.round(tMax/aspect) : tMax;
+  const tc = document.createElement('canvas'); tc.width = tw; tc.height = th;
+  const tctx = tc.getContext('2d'); tctx.fillStyle = '#0f172a'; tctx.fillRect(0,0,tw,th); tctx.drawImage(img,0,0,tw,th);
+
+  const sc = document.createElement('canvas'); sc.width = cols; sc.height = rows;
+  const sctx = sc.getContext('2d'); sctx.drawImage(img,0,0,cols,rows);
+  const rgba = sctx.getImageData(0,0,cols,rows).data;
+
+  const corners = [0, (cols-1)*4, (rows-1)*cols*4, (rows*cols-1)*4];
+  let bR=0, bG=0, bB=0, bC=0;
+  corners.forEach(o => { if(rgba[o+3]>20){ bR+=rgba[o]; bG+=rgba[o+1]; bB+=rgba[o+2]; bC++; } });
+  if(bC){ bR/=bC; bG/=bC; bB/=bC; }
+
+  const rawH = new Float32Array(cols*rows), alphaMap = new Float32Array(cols*rows);
+  for (let i=0; i<cols*rows; i++) {
+    const k = i*4, r = rgba[k], g = rgba[k+1], b = rgba[k+2], a = rgba[k+3]/255;
+    let lum = (0.299*r + 0.587*g + 0.114*b)/255;
+    if (cfg.invertDepth) lum = 1 - lum;
+    let vis = a > 0.18;
+    if (cfg.removeBackground && vis && bC && Math.hypot(r-bR, g-bG, b-bB) < 42) vis = false;
+    alphaMap[i] = vis ? a : 0;
+    rawH[i] = vis ? Math.max(0.04, lum) : 0;
+  }
+  const heightMap = blurFloat(rawH, cols, rows, cfg.smoothing || 0);
+
+  const hc = document.createElement('canvas'); hc.width = cols; hc.height = rows;
+  const hctx = hc.getContext('2d'); const him = hctx.createImageData(cols, rows);
+  for (let i=0; i<cols*rows; i++) {
+    const v = Math.round(Math.max(0,Math.min(1,heightMap[i]))*255), k = i*4;
+    him.data[k] = Math.round(v*0.25); him.data[k+1] = Math.round(v*0.78); him.data[k+2] = v; him.data[k+3] = alphaMap[i]>0.1 ? 255 : 40;
+  }
+  hctx.putImageData(him,0,0);
+
+  const colorTexture = new THREE.CanvasTexture(tc); colorTexture.colorSpace = THREE.SRGBColorSpace;
+  const normalTexture = makeNormalTex(heightMap, cols, rows, 1.8 + cfg.depth*3.5);
+  return { cols, rows, aspect, heightMap, alphaMap, rgba, colorTexture, normalTexture, heightPreviewUrl: hc.toDataURL() };
+}
+
+async function buildImage3DGroup(cfg, opts) {
+  const img = await loadImgEl(cfg.dataUrl);
+  const rawAsp = (img.naturalWidth||1)/(img.naturalHeight||1);
+  const cols = cfg.shapeMode === 'voxel' ? (isSoftwareGl ? 18 : 24) : (isSoftwareGl ? 44 : 64);
+  const rows = Math.max(14, Math.round(cols / Math.max(0.5, Math.min(2.0, rawAsp))));
+  const s = await analyzeImage3D(cfg, cols, rows);
+
+  const g = new THREE.Group();
+  g.userData.isConvertedImage3D = true;
+  const w = s.aspect >= 1 ? 1.85 : 1.85*s.aspect;
+  const h = s.aspect >= 1 ? 1.85/s.aspect : 1.85;
+  const frameMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(opts.color || '#334155'), roughness: Math.max(0.2, opts.roughness), metalness: Math.max(0.35, opts.metalness) });
+
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.68,0.78,0.12,32), frameMat);
+  ped.position.y = 0.06; g.add(tagPart(ped, [0,-0.35,0], true));
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.12,0.24,16), new THREE.MeshStandardMaterial({ color:0x64748b, roughness:0.25, metalness:0.85 }));
+  neck.position.y = 0.22; g.add(tagPart(neck, [0,-0.15,0]));
+
+  const cy = 0.34 + h*0.5;
+  const photoMat = (extra={}) => {
+    const m = new THREE.MeshStandardMaterial({
+      map: s.colorTexture, normalMap: s.normalTexture, normalScale: new THREE.Vector2(1.3,1.3),
+      roughness: opts.roughness, metalness: opts.metalness*0.4, wireframe: opts.wireframe, ...extra
+    });
+    m.userData.ownsTextures = true; m.userData.preserveColor = true;
+    return m;
+  };
+
+  if (cfg.shapeMode === 'relief') {
+    const fg = new THREE.PlaneGeometry(w, h, s.cols-1, s.rows-1);
+    const pos = fg.attributes.position;
+    for (let i=0; i<s.cols*s.rows; i++) pos.setZ(i, 0.04 + s.heightMap[i]*cfg.depth);
+    pos.needsUpdate = true; fg.computeVertexNormals();
+    const relief = new THREE.Mesh(fg, photoMat());
+    relief.position.set(0, cy, 0.04); relief.userData.preserveColor = true;
+    g.add(tagPart(relief, [0,0.15,0.75]));
+
+    const back = new THREE.Mesh(new THREE.BoxGeometry(w+0.12, h+0.12, 0.1), frameMat);
+    back.position.set(0, cy, -0.02); g.add(tagPart(back, [0,0.05,-0.45], true));
+  } else if (cfg.shapeMode === 'voxel') {
+    const cw = w/s.cols, ch = h/s.rows, boxes = [], tmpC = new THREE.Color();
+    for (let r=0; r<s.rows; r++) for (let c=0; c<s.cols; c++) {
+      const i = r*s.cols + c; if (s.alphaMap[i] < 0.2) continue;
+      const vd = Math.max(0.08, 0.08 + s.heightMap[i]*cfg.depth*1.15);
+      const box = new THREE.BoxGeometry(cw*0.95, ch*0.95, vd);
+      box.translate((c-(s.cols-1)*0.5)*cw, ((s.rows-1)*0.5-r)*ch, vd*0.5);
+      const k = i*4; tmpC.setRGB(s.rgba[k]/255, s.rgba[k+1]/255, s.rgba[k+2]/255, THREE.SRGBColorSpace);
+      const vc = box.attributes.position.count, colsArr = new Float32Array(vc*3);
+      for (let j=0; j<vc; j++) { colsArr[j*3]=tmpC.r; colsArr[j*3+1]=tmpC.g; colsArr[j*3+2]=tmpC.b; }
+      box.setAttribute('color', new THREE.BufferAttribute(colsArr, 3));
+      boxes.push(box);
+    }
+    if (boxes.length) {
+      const merged = mergeGeometries(boxes, false); boxes.forEach(b => b.dispose());
+      const vMat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:Math.max(0.25, opts.roughness), metalness:opts.metalness*0.35, wireframe:opts.wireframe });
+      vMat.userData.preserveColor = true;
+      const vMesh = new THREE.Mesh(merged, vMat);
+      vMesh.position.set(0, cy, -cfg.depth*0.25); vMesh.userData.preserveColor = true;
+      g.add(tagPart(vMesh, [0,0.25,0.5]));
+    }
+  } else if (cfg.shapeMode === 'medallion') {
+    const rad = 0.88;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,0.14,48), new THREE.MeshStandardMaterial({ color:0xf59e0b, roughness:0.22, metalness:0.88 }));
+    rim.rotation.x = Math.PI/2; rim.position.set(0, 0.34+rad, 0); g.add(tagPart(rim, [0,0.1,-0.35]));
+    const pg = new THREE.PlaneGeometry(rad*1.82, rad*1.82, 48, 48);
+    const pa = pg.attributes.position, ua = pg.attributes.uv, idx = pg.index;
+    const kp = [], ku = [], maxR = rad*0.91;
+    for (let t=0; t<idx.count; t+=3) {
+      const a=idx.getX(t), b=idx.getX(t+1), c=idx.getX(t+2);
+      if (Math.hypot(pa.getX(a),pa.getY(a))<=maxR && Math.hypot(pa.getX(b),pa.getY(b))<=maxR && Math.hypot(pa.getX(c),pa.getY(c))<=maxR) {
+        [a,b,c].forEach(vi => {
+          const u = ua.getX(vi), v = ua.getY(vi);
+          const sx = Math.max(0,Math.min(s.cols-1,Math.round(u*(s.cols-1))));
+          const sy = Math.max(0,Math.min(s.rows-1,Math.round((1-v)*(s.rows-1))));
+          kp.push(pa.getX(vi), pa.getY(vi), 0.08 + s.heightMap[sy*s.cols+sx]*cfg.depth*0.8);
+          ku.push(u, v);
+        });
+      }
+    }
+    pg.dispose();
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(kp,3));
+    rg.setAttribute('uv', new THREE.Float32BufferAttribute(ku,2));
+    rg.computeVertexNormals();
+    const dm = new THREE.Mesh(rg, photoMat());
+    dm.position.set(0, 0.34+rad, 0); dm.userData.preserveColor = true;
+    g.add(tagPart(dm, [0,0.15,0.65]));
+  } else {
+    const ch = Math.max(1.1, Math.min(2.0, h)), cr = 0.68;
+    const cg = new THREE.CylinderGeometry(cr, cr, ch, 56, 28, true);
+    const cp = cg.attributes.position, cu = cg.attributes.uv;
+    for (let i=0; i<cp.count; i++) {
+      const sx = Math.max(0,Math.min(s.cols-1,Math.round(cu.getX(i)*(s.cols-1))));
+      const sy = Math.max(0,Math.min(s.rows-1,Math.round((1-cu.getY(i))*(s.rows-1))));
+      const x = cp.getX(i), z = cp.getZ(i), r = Math.hypot(x,z)||1;
+      const tr = cr + s.heightMap[sy*s.cols+sx]*cfg.depth*0.45;
+      cp.setX(i, (x/r)*tr); cp.setZ(i, (z/r)*tr);
+    }
+    cp.needsUpdate = true; cg.computeVertexNormals();
+    const cm = new THREE.Mesh(cg, photoMat({ side: THREE.DoubleSide }));
+    cm.position.y = 0.34 + ch*0.5; cm.userData.preserveColor = true;
+    g.add(tagPart(cm, [0,0.35,0]));
+    const tc = new THREE.Mesh(new THREE.CylinderGeometry(cr*1.03,cr*1.03,0.08,36), frameMat); tc.position.y = 0.34+ch+0.04; g.add(tagPart(tc,[0,0.8,0],true));
+    const bc = new THREE.Mesh(new THREE.CylinderGeometry(cr*1.03,cr*1.03,0.08,36), frameMat); bc.position.y = 0.3; g.add(tagPart(bc,[0,-0.1,0],true));
+  }
+
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.5,2.5), new THREE.MeshBasicMaterial({ map:getShadowTex(), transparent:true, opacity:0.45, depthWrite:false }));
+  sh.rotation.x = -Math.PI/2; sh.position.y = 0.008; sh.userData.isContactShadow = true; g.add(sh);
+  return { group: g, sampled: s };
+}
+
+async function exportGroupToGlb(srcGroup, fileName, animPreset) {
+  const root = new THREE.Group(); root.name = 'Zky3D_Export';
+  const clone = srcGroup.clone(true); clone.name = 'Zky3D_Model';
+  clone.position.set(0,0,0); clone.rotation.set(0,0,0); clone.scale.set(1,1,1);
+  const rm = []; clone.traverse(c => { if(c.userData?.isContactShadow) rm.push(c); });
+  rm.forEach(c => c.parent?.remove(c));
+  root.add(clone);
+
+  const anims = [];
+  if (animPreset === 'spin' || animPreset === 'orbit') {
+    const dur = animPreset === 'spin' ? 5 : 10;
+    const qs = [0, 0.5, 1, 1.5, 2].map(k => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI*k, 0)));
+    const vals = qs.flatMap(q => [q.x, q.y, q.z, q.w]);
+    anims.push(new THREE.AnimationClip(`Zky3D_${animPreset}`, dur, [
+      new THREE.QuaternionKeyframeTrack(`${clone.name}.quaternion`, [0, dur*0.25, dur*0.5, dur*0.75, dur], vals)
+    ]));
+  } else if (animPreset === 'float') {
+    anims.push(new THREE.AnimationClip('Zky3D_float', 3, [
+      new THREE.VectorKeyframeTrack(`${clone.name}.position`, [0, 0.75, 1.5, 2.25, 3], [0,0,0, 0,0.14,0, 0,0,0, 0,-0.06,0, 0,0,0])
+    ]));
+  } else if (animPreset === 'pulse') {
+    anims.push(new THREE.AnimationClip('Zky3D_pulse', 2.4, [
+      new THREE.VectorKeyframeTrack(`${clone.name}.scale`, [0, 0.6, 1.2, 1.8, 2.4], [1,1,1, 1.06,1.06,1.06, 1,1,1, 0.96,0.96,0.96, 1,1,1])
+    ]));
+  }
+
+  const exporter = new GLTFExporter();
+  const ab = await new Promise((resolve, reject) => {
+    exporter.parse(root, res => resolve(res instanceof ArrayBuffer ? res : new TextEncoder().encode(JSON.stringify(res)).buffer), reject, { binary: true, animations: anims });
+  });
+  const blob = new Blob([ab], { type: 'model/gltf-binary' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url;
+  a.download = `${(fileName||'zky3d-model').replace(/[^a-zA-Z0-9_-]+/g,'-')}.glb`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2500);
+}
+
+function makeSampleImage(kind) {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 320;
+  const ctx = c.getContext('2d');
+  if (kind === 'topo') {
+    const g = ctx.createRadialGradient(160,160,12,160,160,155);
+    g.addColorStop(0,'#fff'); g.addColorStop(0.3,'#cbd5e1'); g.addColorStop(0.6,'#475569'); g.addColorStop(1,'#0f172a');
+    ctx.fillStyle = g; ctx.fillRect(0,0,320,320);
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+    for(let r=28; r<=140; r+=22){ ctx.beginPath(); ctx.ellipse(160,160,r,r*0.84,0.2,0,Math.PI*2); ctx.stroke(); }
+    ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(160,160,18,0,Math.PI*2); ctx.fill();
+    return { name: 'Peta Topografi 3D', dataUrl: c.toDataURL() };
+  }
+  if (kind === 'emblem') {
+    ctx.clearRect(0,0,320,320);
+    ctx.fillStyle = '#0ea5e9'; ctx.beginPath();
+    for(let i=0;i<6;i++){ const a=(i*Math.PI)/3-Math.PI/6; const x=160+Math.cos(a)*130, y=160+Math.sin(a)*130; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(160,160,92,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 56px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('3D',160,148);
+    ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 20px sans-serif'; ctx.fillText('ZKY STUDIO',160,196);
+    return { name: 'Emblem Logo 3D', dataUrl: c.toDataURL() };
+  }
+  ctx.fillStyle = '#091526'; ctx.fillRect(0,0,320,320);
+  ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.ellipse(160,160,128,104,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#064e3b'; ctx.beginPath(); ctx.ellipse(160,160,112,88,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(155,155,42,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.ellipse(90,120,22,11,0.5,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(225,192,22,11,-0.4,0,Math.PI*2); ctx.fill();
+  return { name: 'Diagram Sel Biologi', dataUrl: c.toDataURL() };
+}
+
+// ================= SCENE SYNC & RENDER LOOP =================
+const objectMap = new Map();
+const explodeCurrent = new Map();
+const _proj = new THREE.Vector3();
+const _camTarget = new THREE.Vector3(4.2,2.8,4.6);
+const _lookTarget = new THREE.Vector3(0,0.9,0);
+const _raycaster = new THREE.Raycaster();
+const _ptr = new THREE.Vector2();
+let camAnimating = false;
+let renderBusy = false, renderDirty = false, frameId = 0;
+const clock = new THREE.Clock();
+let fpsCount = 0, fpsTime = performance.now();
+
+function disposeGroup(root) {
+  root.traverse(c => {
+    if (c.geometry) c.geometry.dispose();
+    if (c.material) {
+      const ms = Array.isArray(c.material) ? c.material : [c.material];
+      ms.forEach(m => { if(m){ if(m.userData?.ownsTextures){ m.map?.dispose(); m.normalMap?.dispose(); } m.dispose(); } });
+    }
+  });
+}
+
+function applyExplode(grp, factor) {
+  grp.children.forEach(ch => {
+    if (ch.userData.basePos && ch.userData.explodeDir) {
+      ch.position.copy(ch.userData.basePos).addScaledVector(ch.userData.explodeDir, factor);
+    }
+  });
+}
+
+function applyMatProps(grp, data) {
+  grp.traverse(ch => {
+    if (!ch.isMesh || ch.userData.isContactShadow) return;
+    const ms = Array.isArray(ch.material) ? ch.material : [ch.material];
+    ms.forEach(m => {
+      if (!m) return;
+      const keep = Boolean(ch.userData.preserveColor || m.userData?.preserveColor);
+      if (!keep && (ch.userData.tintable || grp.userData.isCustomGlb)) {
+        m.color?.set(data.color);
+        if (m.emissive && ch.userData.animateRole === 'sun_pulse') m.emissive.set(data.color);
+      }
+      if ('roughness' in m && (ch.userData.tintable || grp.userData.isCustomGlb || keep)) m.roughness = data.roughness;
+      if ('metalness' in m && (ch.userData.tintable || grp.userData.isCustomGlb || keep)) m.metalness = keep ? data.metalness*0.45 : data.metalness;
+      if ('wireframe' in m) m.wireframe = data.wireframe;
+    });
+  });
+}
+
+function updateProjectedPins() {
+  const w = renderer.domElement.clientWidth || 1, h = renderer.domElement.clientHeight || 1;
+  const sm = mode === 'ar' ? arScale : 1;
+  project.annotations.forEach(ann => {
+    const btn = document.getElementById('pin-' + ann.id);
+    if (!btn) return;
+    _proj.set(ann.position[0]*sm, ann.position[1]*sm, ann.position[2]*sm).project(camera);
+    if (_proj.z > 1 || _proj.z < -1) { btn.style.opacity = '0'; btn.style.pointerEvents = 'none'; return; }
+    btn.style.transform = `translate3d(${((_proj.x*0.5+0.5)*w).toFixed(1)}px,${((-_proj.y*0.5+0.5)*h).toFixed(1)}px,0) translate(-50%,-100%)`;
+    btn.style.opacity = '1'; btn.style.pointerEvents = 'auto';
+  });
+}
+
+function afterDraw(cb) {
+  const gl = renderer.getContext();
+  if (!gl || !gl.fenceSync) { frameId = setTimeout(cb, 80); return; }
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+  const poll = () => {
+    if (gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.UNSIGNALED) frameId = setTimeout(poll, 5);
+    else { gl.deleteSync(sync); frameId = setTimeout(cb, 80); }
+  };
+  frameId = setTimeout(poll, 5);
+}
+
+function renderFrame() {
+  if (renderBusy) { renderDirty = true; return; }
+  renderBusy = true;
+  frameId = requestAnimationFrame(() => {
+    renderDirty = false;
+    const dt = Math.min(clock.getDelta(), 0.08), el = clock.getElapsedTime();
+    let keep = false;
+
+    if (camAnimating) {
+      const f = 1 - Math.exp(-6*dt);
+      camera.position.lerp(_camTarget, f); controls.target.lerp(_lookTarget, f);
+      if (camera.position.distanceTo(_camTarget)<0.02 && controls.target.distanceTo(_lookTarget)<0.02) {
+        camera.position.copy(_camTarget); controls.target.copy(_lookTarget); camAnimating = false;
+      } else keep = true;
+    }
+
+    project.objects.forEach(d => {
+      const obj = objectMap.get(d.id);
+      if (!obj || !d.visible) return;
+      const pe = explodeCurrent.get(d.id) ?? d.exploded;
+      const ne = THREE.MathUtils.damp(pe, d.exploded, 7, dt);
+      if (Math.abs(ne - d.exploded) > 0.002) { explodeCurrent.set(d.id, ne); applyExplode(obj, ne); keep = true; }
+      else if (pe !== d.exploded) { explodeCurrent.set(d.id, d.exploded); applyExplode(obj, d.exploded); }
+
+      if (d.animation !== 'none') {
+        keep = true;
+        if (d.animation === 'spin') obj.rotation.y += dt*0.65;
+        else if (d.animation === 'float') obj.position.y = d.position[1] + Math.sin(el*2.1)*0.12;
+        else if (d.animation === 'pulse') { const s = 1+Math.sin(el*3)*0.035; obj.scale.set(d.scale[0]*s, d.scale[1]*s, d.scale[2]*s); }
+        else if (d.animation === 'orbit') obj.rotation.y += dt*0.14;
+        obj.traverse(ch => {
+          const r = ch.userData.animateRole;
+          if (r === 'planet_orbit') ch.rotation.y = el*(ch.userData.orbitSpeed||1)*0.65 + (ch.userData.orbitPhase||0);
+          else if (r === 'sun_gear') ch.rotation.y += dt*1.4;
+          else if (r === 'planet_gear') ch.rotation.y -= dt*2.1;
+        });
+      }
+    });
+
+    if (controls.update()) keep = true;
+    if (mode === 'ar') { outerRing.rotation.z += dt*0.4; keep = true; }
+
+    renderer.render(scene, camera);
+    updateProjectedPins();
+
+    fpsCount++;
+    const now = performance.now();
+    if (now - fpsTime >= 1000) {
+      document.getElementById('fps-readout').textContent = `${Math.round(fpsCount*1000/(now-fpsTime))} FPS · ${isSoftwareGl?'Soft GL':'GPU'}`;
+      fpsCount = 0; fpsTime = now;
+    }
+
+    const done = () => { renderBusy = false; if (keep || renderDirty) renderFrame(); };
+    if (isSoftwareGl) afterDraw(done); else done();
+  });
+}
+
+function requestRender() {
+  if (!renderBusy) { clock.getDelta(); renderFrame(); }
+  else renderDirty = true;
+}
+
+controls.addEventListener('start', () => { camAnimating = false; requestRender(); });
+controls.addEventListener('change', requestRender);
+transformControls.addEventListener('dragging-changed', e => {
+  controls.enabled = !e.value;
+  if (!e.value && selectedObjId) {
+    const obj = objectMap.get(selectedObjId), meta = project.objects.find(o => o.id === selectedObjId);
+    if (obj && meta) {
+      meta.position = [+obj.position.x.toFixed(2), +obj.position.y.toFixed(2), +obj.position.z.toFixed(2)];
+      meta.rotation = [Math.round(THREE.MathUtils.radToDeg(obj.rotation.x)), Math.round(THREE.MathUtils.radToDeg(obj.rotation.y)), Math.round(THREE.MathUtils.radToDeg(obj.rotation.z))];
+      meta.scale = [+obj.scale.x.toFixed(2), +obj.scale.y.toFixed(2), +obj.scale.z.toFixed(2)];
+      renderEditPanel();
+    }
+  }
+  requestRender();
+});
+transformControls.addEventListener('change', requestRender);
+
+window.addEventListener('resize', () => {
+  camera.aspect = mount.clientWidth / mount.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(mount.clientWidth, mount.clientHeight);
+  requestRender();
+});
+
+// Raycasting
+let downX=0, downY=0;
+renderer.domElement.addEventListener('pointerdown', e => { downX=e.clientX; downY=e.clientY; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (Math.hypot(e.clientX-downX, e.clientY-downY) > 6) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  _ptr.x = ((e.clientX-rect.left)/rect.width)*2 - 1;
+  _ptr.y = -((e.clientY-rect.top)/rect.height)*2 + 1;
+  _raycaster.setFromCamera(_ptr, camera);
+  const hits = _raycaster.intersectObjects([...objectMap.values()], true).filter(h => !h.object.userData.isContactShadow);
+
+  if (placingAnnotation && hits.length) {
+    const p = hits[0].point;
+    const ann = { id: 'ann-'+Date.now(), title: `${project.annotations.length+1}. Titik Materi`, description: 'Penjelasan bagian model 3D ini.', position: [+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2)], color: '#38bdf8' };
+    project.annotations.push(ann); selectedAnnId = ann.id; placingAnnotation = false;
+    renderAllUI(); requestRender(); return;
+  }
+  if (mode === 'studio') {
+    if (hits.length) {
+      let c = hits[0].object; while (c && !c.userData.studioObjectId) c = c.parent;
+      selectedObjId = c?.userData.studioObjectId || null;
+    } else selectedObjId = null;
+    syncGizmo(); renderAllUI();
+  }
+});
+
+function syncThreeObjects() {
+  const ids = new Set(project.objects.map(o => o.id));
+  objectMap.forEach((grp, id) => {
+    if (!ids.has(id)) {
+      if (transformControls.object === grp) transformControls.detach();
+      worldRoot.remove(grp); disposeGroup(grp); objectMap.delete(id); explodeCurrent.delete(id);
+    }
+  });
+
+  project.objects.forEach(d => {
+    let obj = objectMap.get(d.id);
+    const hash = d.assetType === 'image_3d' && d.image3dConfig ? JSON.stringify(d.image3dConfig) : '';
+    if (!obj || obj.userData.assetType !== d.assetType || (d.assetType === 'image_3d' && obj.userData.imgHash !== hash)) {
+      if (obj) { if (transformControls.object === obj) transformControls.detach(); worldRoot.remove(obj); disposeGroup(obj); }
+      if (d.assetType === 'custom_glb' && d.glbDataUrl) {
+        const ph = new THREE.Group(); ph.userData.studioObjectId = d.id; ph.userData.assetType = d.assetType; ph.userData.isCustomGlb = true;
+        worldRoot.add(ph); objectMap.set(d.id, ph);
+        gltfLoader.load(d.glbDataUrl, gltf => {
+          const m = gltf.scene, box = new THREE.Box3().setFromObject(m), cen = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+          const sf = 1.8 / (Math.max(sz.x,sz.y,sz.z)||1); m.scale.setScalar(sf);
+          m.position.set(-cen.x*sf, -box.min.y*sf, -cen.z*sf);
+          const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.4), new THREE.MeshBasicMaterial({ map:getShadowTex(), transparent:true, opacity:0.45, depthWrite:false }));
+          sh.rotation.x = -Math.PI/2; sh.position.y = 0.008; sh.userData.isContactShadow = true;
+          ph.add(m, sh); requestRender();
+        });
+        obj = ph;
+      } else if (d.assetType === 'image_3d' && d.image3dConfig) {
+        const ph = new THREE.Group(); ph.userData.studioObjectId = d.id; ph.userData.assetType = d.assetType; ph.userData.imgHash = hash; ph.userData.isConvertedImage3D = true;
+        worldRoot.add(ph); objectMap.set(d.id, ph); explodeCurrent.set(d.id, d.exploded);
+        buildImage3DGroup(d.image3dConfig, d).then(({ group: built }) => {
+          if (objectMap.get(d.id) !== ph || ph.userData.imgHash !== hash) { disposeGroup(built); return; }
+          while (built.children.length) ph.add(built.children[0]);
+          applyExplode(ph, d.exploded); requestRender();
+        });
+        obj = ph;
+      } else {
+        obj = buildProceduralAsset(d.assetType, d);
+        obj.userData.studioObjectId = d.id; obj.userData.assetType = d.assetType;
+        worldRoot.add(obj); objectMap.set(d.id, obj); explodeCurrent.set(d.id, d.exploded); applyExplode(obj, d.exploded);
+      }
+    }
+    if (obj) {
+      obj.visible = d.visible;
+      if (!(transformControls.dragging && transformControls.object === obj)) {
+        obj.position.set(...d.position);
+        if (d.animation !== 'spin' && d.animation !== 'orbit') obj.rotation.set(THREE.MathUtils.degToRad(d.rotation[0]), THREE.MathUtils.degToRad(d.rotation[1]), THREE.MathUtils.degToRad(d.rotation[2]));
+        if (d.animation !== 'pulse') obj.scale.set(...d.scale);
+      }
+      applyMatProps(obj, d);
+    }
+  });
+  syncGizmo(); requestRender();
+}
+
+function syncGizmo() {
+  if (mode === 'studio' && selectedObjId && objectMap.get(selectedObjId)) {
+    transformControls.attach(objectMap.get(selectedObjId));
+    transformControls.setMode(transformMode);
+  } else transformControls.detach();
+}
+
+function syncBgAndAr() {
+  const arVideo = document.getElementById('ar-video'), arFallback = document.getElementById('ar-fallback');
+  if (mode === 'ar') {
+    scene.background = null; scene.fog = null; renderer.setClearColor(0x000000, 0);
+    gridHelper.visible = false; arReticle.visible = true; worldRoot.scale.setScalar(arScale);
+    startArCamera();
+  } else {
+    const t = BG_THEMES[project.backgroundPreset] || BG_THEMES.studio_dark;
+    scene.background = new THREE.Color(t.bg); scene.fog = new THREE.FogExp2(t.bg, t.density);
+    renderer.setClearColor(t.bg, 1); gridHelper.visible = true; arReticle.visible = false;
+    worldRoot.scale.setScalar(1); stopArCamera(); arFallback.style.display = 'none';
+  }
+  requestRender();
+}
+
+let arStream = null;
+function startArCamera() {
+  const v = document.getElementById('ar-video'), fb = document.getElementById('ar-fallback');
+  if (arStream) { v.style.display = 'block'; fb.style.display = 'none'; return; }
+  if (navigator.mediaDevices?.getUserMedia) {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+      .then(s => { arStream = s; v.srcObject = s; v.play().catch(()=>{}); v.style.display = 'block'; fb.style.display = 'none'; })
+      .catch(() => { v.style.display = 'none'; fb.style.display = 'block'; });
+  } else { v.style.display = 'none'; fb.style.display = 'block'; }
+}
+function stopArCamera() {
+  const v = document.getElementById('ar-video'); v.style.display = 'none';
+  if (arStream) { arStream.getTracks().forEach(t => t.stop()); arStream = null; v.srcObject = null; }
+}
+
+function flyTo(camPos, targetPos) {
+  _camTarget.set(...camPos); _lookTarget.set(...targetPos); camAnimating = true; requestRender();
+}
+
+function takeScreenshot(prefix='zky3d-capture') {
+  renderer.render(scene, camera);
+  const w = renderer.domElement.width, h = renderer.domElement.height;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'), v = document.getElementById('ar-video');
+  if (mode === 'ar' && arStream && v.readyState >= 2) ctx.drawImage(v,0,0,w,h);
+  else { const bg = (BG_THEMES[project.backgroundPreset]||BG_THEMES.studio_dark).bg; ctx.fillStyle = '#'+bg.toString(16).padStart(6,'0'); ctx.fillRect(0,0,w,h); }
+  ctx.drawImage(renderer.domElement, 0, 0, w, h);
+  ctx.fillStyle = 'rgba(15,23,42,0.75)'; ctx.fillRect(16, h-42, 330, 28);
+  ctx.fillStyle = '#e2e8f0'; ctx.font = '600 13px sans-serif'; ctx.fillText('© 2026 zkydev · IG: @pandurizkyprasistyo', 26, h-23);
+  const a = document.createElement('a'); a.download = `${prefix}-${Date.now()}.png`; a.href = c.toDataURL('image/png'); a.click();
+}
+
+// ================= UI BINDINGS =================
+function renderPins() {
+  const layer = document.getElementById('pins-layer'); layer.innerHTML = '';
+  project.annotations.forEach((ann, idx) => {
+    const b = document.createElement('button'); b.id = 'pin-'+ann.id; b.type = 'button';
+    b.className = 'pin-btn' + (selectedAnnId === ann.id ? ' active' : '');
+    b.style.borderColor = ann.color || '#38bdf8';
+    b.innerHTML = `<span class="font-mono">${idx+1}</span><span class="hide-sm">${ann.title.replace(/^\d+\.\s*/,'')}</span>`;
+    b.onclick = e => { e.stopPropagation(); selectedAnnId = selectedAnnId === ann.id ? null : ann.id; renderAllUI(); };
+    layer.appendChild(b);
+  });
+  const act = project.annotations.find(a => a.id === selectedAnnId);
+  const card = document.getElementById('ann-card');
+  if (act) {
+    card.classList.add('open');
+    document.getElementById('ann-card-title').textContent = act.title;
+    document.getElementById('ann-card-desc').textContent = act.description;
+  } else card.classList.remove('open');
+  updateProjectedPins();
+}
+
+function renderEditPanel() {
+  const obj = project.objects.find(o => o.id === selectedObjId) || project.objects[0] || null;
+  document.getElementById('edit-empty').classList.toggle('hidden', !!obj);
+  document.getElementById('edit-panel').classList.toggle('hidden', !obj);
+  if (!obj) return;
+  document.getElementById('edit-obj-name').textContent = obj.name;
+  document.getElementById('edit-pos-x').value = obj.position[0]; document.getElementById('val-pos-x').textContent = obj.position[0].toFixed(1);
+  document.getElementById('edit-pos-z').value = obj.position[2]; document.getElementById('val-pos-z').textContent = obj.position[2].toFixed(1);
+  document.getElementById('edit-scale').value = obj.scale[0]; document.getElementById('val-scale').textContent = obj.scale[0].toFixed(1)+'x';
+  document.getElementById('edit-explode').value = obj.exploded; document.getElementById('val-explode').textContent = Math.round(obj.exploded*100)+'%';
+  document.getElementById('edit-rough').value = obj.roughness; document.getElementById('val-rough').textContent = obj.roughness.toFixed(1);
+  document.getElementById('edit-metal').value = obj.metalness; document.getElementById('val-metal').textContent = obj.metalness.toFixed(1);
+  document.getElementById('edit-anim').value = obj.animation;
+  const iBox = document.getElementById('edit-img3d-box');
+  iBox.classList.toggle('hidden', !(obj.assetType === 'image_3d' && obj.image3dConfig));
+  if (obj.image3dConfig) {
+    document.getElementById('edit-img3d-shape').value = obj.image3dConfig.shapeMode;
+    document.getElementById('edit-img3d-depth').value = obj.image3dConfig.depth;
+    document.getElementById('val-img3d-depth').textContent = obj.image3dConfig.depth.toFixed(2);
+  }
+  const swWrap = document.getElementById('color-swatches'); swWrap.innerHTML = '';
+  ['#38bdf8','#10b981','#f59e0b','#ef4444','#6366f1','#e2e8f0','#78716c','#1e293b'].forEach(hex => {
+    const b = document.createElement('button'); b.type='button'; b.className = 'swatch'+(obj.color.toLowerCase()===hex?' active':'');
+    b.style.backgroundColor = hex;
+    b.onclick = () => { obj.color = hex; syncThreeObjects(); renderEditPanel(); };
+    swWrap.appendChild(b);
+  });
+}
+
+function renderAllUI() {
+  document.getElementById('badge-sub').textContent = `${project.subject} · ${mode==='ar'?'Mode AR':mode==='studio'?'Editor Studio':'Mode Explore'}`;
+  document.getElementById('badge-title').textContent = project.title;
+  document.querySelectorAll('[data-mode]').forEach(b => {
+    b.className = 'mode-btn' + (b.dataset.mode===mode ? (mode==='ar'?' active-ar':' active-sky') : '');
+  });
+  document.getElementById('dock-explore').classList.toggle('hidden', mode !== 'explore');
+  document.getElementById('dock-ar').classList.toggle('hidden', mode !== 'ar');
+  document.getElementById('dock-studio').classList.toggle('hidden', mode !== 'studio');
+  document.getElementById('ar-overlay').classList.toggle('open', mode === 'ar');
+  document.getElementById('place-pin-banner').classList.toggle('open', placingAnnotation);
+
+  // Explore Slide Info
+  const sl = project.slides[activeSlideIndex];
+  document.getElementById('explore-slide-num').textContent = project.slides.length ? `Slide ${activeSlideIndex+1} / ${project.slides.length}` : 'Eksplorasi Bebas';
+  document.getElementById('explore-slide-title').textContent = sl ? sl.title : 'Putar & cubit layar untuk inspeksi 3D';
+  const ge = project.objects[0]?.exploded || 0;
+  document.getElementById('range-explode-explore').value = ge; document.getElementById('val-explode-explore').textContent = Math.round(ge*100)+'%';
+  document.getElementById('range-explode-ar').value = ge; document.getElementById('val-explode-ar').textContent = Math.round(ge*100)+'%';
+
+  // Scene Objects list
+  document.getElementById('scene-obj-count').textContent = project.objects.length;
+  const list = document.getElementById('scene-obj-list'); list.innerHTML = '';
+  project.objects.forEach(o => {
+    const row = document.createElement('div'); row.className = 'item-row'+(o.id===selectedObjId?' selected':'');
+    row.innerHTML = `<button type="button" style="flex:1;text-align:left;font-size:12px;font-weight:600">${o.name}</button>
+      <div style="display:flex;gap:4px">
+        <button type="button" class="btn-outline" style="height:26px;padding:0 8px">${o.visible?'👁️':'🙈'}</button>
+        <button type="button" class="btn-outline" style="height:26px;padding:0 8px">🗑️</button>
+      </div>`;
+    const btns = row.querySelectorAll('button');
+    btns[0].onclick = () => { selectedObjId = o.id; syncGizmo(); renderAllUI(); };
+    btns[1].onclick = () => { o.visible = !o.visible; syncThreeObjects(); renderAllUI(); };
+    btns[2].onclick = () => { project.objects = project.objects.filter(x => x.id!==o.id); if(selectedObjId===o.id) selectedObjId=project.objects[0]?.id||null; syncThreeObjects(); renderAllUI(); };
+    list.appendChild(row);
+  });
+
+  // Annotations list
+  document.getElementById('ann-count').textContent = project.annotations.length;
+  const alist = document.getElementById('ann-list'); alist.innerHTML = '';
+  project.annotations.forEach((a, idx) => {
+    const d = document.createElement('div'); d.className = 'item-row'; d.style.flexDirection='column'; d.style.alignItems='stretch';
+    d.innerHTML = `<div style="display:flex;gap:6px;align-items:center"><span class="font-mono" style="font-size:11px;color:#38bdf8">#${idx+1}</span>
+      <input class="field-input" style="height:28px" value="${a.title.replace(/"/g,'&quot;')}" />
+      <button type="button" class="btn-outline" style="height:28px;padding:0 8px">🗑️</button></div>
+      <input class="field-input" style="height:28px;margin-top:4px;color:#cbd5e1" value="${a.description.replace(/"/g,'&quot;')}" />`;
+    const ins = d.querySelectorAll('input'), del = d.querySelector('button');
+    ins[0].oninput = e => { a.title = e.target.value; renderPins(); };
+    ins[1].oninput = e => { a.description = e.target.value; renderPins(); };
+    del.onclick = () => { project.annotations = project.annotations.filter(x=>x.id!==a.id); if(selectedAnnId===a.id) selectedAnnId=null; renderAllUI(); };
+    alist.appendChild(d);
+  });
+
+  // Slides list
+  document.getElementById('slide-count').textContent = project.slides.length;
+  const slist = document.getElementById('slide-list'); slist.innerHTML = '';
+  project.slides.forEach((s, idx) => {
+    const card = document.createElement('div'); card.className = 'asset-card'; card.style.minWidth = '160px';
+    card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
+      <button type="button" style="text-align:left;flex:1"><div class="font-mono" style="font-size:10px;color:#38bdf8">Slide ${idx+1}</div><div style="font-size:12px;font-weight:700">${s.title}</div></button>
+      <button type="button" style="color:#94a3b8">🗑️</button></div>`;
+    const bs = card.querySelectorAll('button');
+    bs[0].onclick = () => goSlide(idx);
+    bs[1].onclick = () => { project.slides = project.slides.filter(x=>x.id!==s.id); activeSlideIndex=0; renderAllUI(); };
+    slist.appendChild(card);
+  });
+
+  renderEditPanel(); renderPins();
+}
+
+function goSlide(idx) {
+  const s = project.slides[idx]; if (!s) return;
+  activeSlideIndex = idx; flyTo(s.cameraPos, s.targetPos);
+  if (typeof s.exploded === 'number') { project.objects.forEach(o => o.exploded = s.exploded); }
+  renderAllUI(); requestRender();
+}
+
+function loadProj(p) {
+  project = JSON.parse(JSON.stringify(p));
+  selectedObjId = project.objects[0]?.id || null; selectedAnnId = null; activeSlideIndex = 0; placingAnnotation = false;
+  syncThreeObjects(); syncBgAndAr(); renderAllUI();
+  if (project.slides[0]) flyTo(project.slides[0].cameraPos, project.slides[0].targetPos);
+  else flyTo([4.2,2.8,4.6],[0,0.9,0]);
+}
+
+// Build catalog strip
+const strip = document.getElementById('asset-catalog-strip');
+ASSET_CATALOG.forEach(item => {
+  const b = document.createElement('button'); b.type='button'; b.className='asset-card';
+  b.innerHTML = `<div style="font-size:10px;color:#38bdf8">${item.subject}</div><div style="font-size:12px;font-weight:700;margin-top:2px">+ ${item.label}</div>`;
+  b.onclick = () => {
+    const id = 'obj-'+Date.now();
+    project.objects.push({
+      id, name: item.label, assetType: item.type,
+      position: [project.objects.length ? ((project.objects.length%3)*1.5-1.5) : 0, 0, 0],
+      rotation: [0,0,0], scale: [1,1,1], color: item.color, roughness: item.roughness,
+      metalness: item.metalness, wireframe: false, animation: item.anim, exploded: 0, visible: true
+    });
+    selectedObjId = id; syncThreeObjects(); renderAllUI();
+  };
+  strip.appendChild(b);
+});
+
+// Event Listeners
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; placingAnnotation = false; syncBgAndAr(); syncGizmo(); renderAllUI(); });
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('active', x===b));
+  ['objects','edit','annotations','slides','perf'].forEach(t => document.getElementById('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab));
+});
+document.querySelectorAll('[data-tmode]').forEach(b => b.onclick = () => {
+  transformMode = b.dataset.tmode;
+  document.querySelectorAll('[data-tmode]').forEach(x => x.className = 'mode-btn'+(x===b?' active-sky':''));
+  syncGizmo();
+});
+document.querySelectorAll('[data-quality]').forEach(b => b.onclick = () => {
+  quality = b.dataset.quality;
+  document.querySelectorAll('[data-quality]').forEach(x => x.className = 'mode-btn'+(x===b?' active-ar':''));
+  const dpr = window.devicePixelRatio || 1;
+  if (isSoftwareGl || quality==='eco') { renderer.setPixelRatio(1); renderer.shadowMap.enabled=false; keyLight.castShadow=false; }
+  else if (quality==='auto') { renderer.setPixelRatio(Math.min(dpr,1.5)); renderer.shadowMap.enabled=true; keyLight.castShadow=true; }
+  else { renderer.setPixelRatio(Math.min(dpr,2)); renderer.shadowMap.enabled=true; keyLight.castShadow=true; }
+  requestRender();
+});
+document.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { project.backgroundPreset = b.dataset.bg; syncBgAndAr(); });
+
+document.getElementById('btn-dock-toggle').onclick = () => {
+  dockCollapsed = !dockCollapsed;
+  document.getElementById('dock-card').classList.toggle('hidden', dockCollapsed);
+  document.getElementById('dock-wm-pill').style.display = dockCollapsed ? 'block' : 'none';
+  document.getElementById('btn-dock-toggle').textContent = dockCollapsed ? '▴ Buka Kontrol' : '▾ Sembunyikan Kontrol';
+};
+document.getElementById('ann-card-close').onclick = () => { selectedAnnId = null; renderPins(); };
+document.getElementById('btn-slide-prev').onclick = () => project.slides.length && goSlide((activeSlideIndex-1+project.slides.length)%project.slides.length);
+document.getElementById('btn-slide-next').onclick = () => project.slides.length && goSlide((activeSlideIndex+1)%project.slides.length);
+document.getElementById('btn-exp-studio').onclick = () => { mode='studio'; syncBgAndAr(); syncGizmo(); renderAllUI(); };
+document.getElementById('range-explode-explore').oninput = e => { const v=+e.target.value; project.objects.forEach(o=>o.exploded=v); renderAllUI(); requestRender(); };
+document.getElementById('range-explode-ar').oninput = e => { const v=+e.target.value; project.objects.forEach(o=>o.exploded=v); renderAllUI(); requestRender(); };
+document.getElementById('range-ar-scale').oninput = e => { arScale=+e.target.value; worldRoot.scale.setScalar(arScale); document.getElementById('val-ar-scale').textContent=arScale.toFixed(2)+'x'; requestRender(); };
+document.getElementById('btn-ar-retry').onclick = () => { stopArCamera(); startArCamera(); };
+document.getElementById('btn-ar-reset').onclick = () => flyTo([3.2,2.2,3.6],[0,0.8,0]);
+document.getElementById('btn-ar-photo').onclick = () => takeScreenshot('zky3d-ar');
+document.getElementById('btn-capture-png').onclick = () => takeScreenshot('zky3d-studio');
+document.getElementById('btn-reset-cam').onclick = () => flyTo([4.2,2.8,4.6],[0,0.9,0]);
+
+document.getElementById('btn-upload-glb').onclick = () => document.getElementById('input-glb-file').click();
+document.getElementById('input-glb-file').onchange = e => {
+  const f = e.target.files?.[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const id = 'obj-glb-'+Date.now();
+    project.objects.push({ id, name: f.name.replace(/\.(glb|gltf)$/i,''), assetType:'custom_glb', glbDataUrl: String(r.result), position:[0,0,0], rotation:[0,0,0], scale:[1,1,1], color:'#ffffff', roughness:0.45, metalness:0.2, wireframe:false, animation:'none', exploded:0, visible:true });
+    selectedObjId = id; syncThreeObjects(); renderAllUI();
+  };
+  r.readAsDataURL(f); e.target.value = '';
+};
+
+// Edit bindings
+const editObj = () => project.objects.find(o => o.id === selectedObjId);
+document.getElementById('edit-pos-x').oninput = e => { const o=editObj(); if(o){ o.position[0]=+e.target.value; syncThreeObjects(); renderEditPanel(); } };
+document.getElementById('edit-pos-z').oninput = e => { const o=editObj(); if(o){ o.position[2]=+e.target.value; syncThreeObjects(); renderEditPanel(); } };
+document.getElementById('edit-scale').oninput = e => { const o=editObj(); if(o){ const s=+e.target.value; o.scale=[s,s,s]; syncThreeObjects(); renderEditPanel(); } };
+document.getElementById('edit-explode').oninput = e => { const o=editObj(); if(o){ o.exploded=+e.target.value; renderEditPanel(); requestRender(); } };
+document.getElementById('edit-rough').oninput = e => { const o=editObj(); if(o){ o.roughness=+e.target.value; syncThreeObjects(); renderEditPanel(); } };
+document.getElementById('edit-metal').oninput = e => { const o=editObj(); if(o){ o.metalness=+e.target.value; syncThreeObjects(); renderEditPanel(); } };
+document.getElementById('edit-anim').onchange = e => { const o=editObj(); if(o){ o.animation=e.target.value; requestRender(); } };
+document.getElementById('btn-wireframe').onclick = () => { const o=editObj(); if(o){ o.wireframe=!o.wireframe; syncThreeObjects(); } };
+document.getElementById('edit-img3d-shape').onchange = e => { const o=editObj(); if(o?.image3dConfig){ o.image3dConfig.shapeMode=e.target.value; syncThreeObjects(); } };
+document.getElementById('edit-img3d-depth').oninput = e => { const o=editObj(); if(o?.image3dConfig){ o.image3dConfig.depth=+e.target.value; document.getElementById('val-img3d-depth').textContent=o.image3dConfig.depth.toFixed(2); syncThreeObjects(); } };
+document.getElementById('btn-export-selected-glb').onclick = () => {
+  const o = editObj(), g = o && objectMap.get(o.id);
+  if (o && g) exportGroupToGlb(g, o.name, o.animation);
+};
+document.getElementById('btn-toggle-pin-mode').onclick = () => { placingAnnotation = !placingAnnotation; renderAllUI(); };
+document.getElementById('btn-record-slide').onclick = () => {
+  project.slides.push({
+    id: 'sl-'+Date.now(), title: 'Slide '+(project.slides.length+1),
+    cameraPos: [+camera.position.x.toFixed(2), +camera.position.y.toFixed(2), +camera.position.z.toFixed(2)],
+    targetPos: [+controls.target.x.toFixed(2), +controls.target.y.toFixed(2), +controls.target.z.toFixed(2)],
+    exploded: project.objects[0]?.exploded || 0
+  });
+  activeSlideIndex = project.slides.length-1; renderAllUI();
+};
+
+// Modals helpers
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => document.getElementById(b.dataset.close).classList.remove('open'));
+
+// ================= IMAGE TO 3D MODAL LOGIC =================
+let img3dCfg = { dataUrl: makeSampleImage('topo').dataUrl, shapeMode: 'relief', depth: 0.45, smoothing: 1, invertDepth: false, removeBackground: false };
+let img3dAnim = 'spin';
+
+function refreshImg3DPreview() {
+  document.getElementById('img3d-src-preview').src = img3dCfg.dataUrl;
+  document.getElementById('img3d-depth-val').textContent = img3dCfg.depth.toFixed(2);
+  document.getElementById('img3d-smooth-val').textContent = img3dCfg.smoothing + 'x';
+  analyzeImage3D(img3dCfg, 64, 64).then(res => {
+    document.getElementById('img3d-height-preview').src = res.heightPreviewUrl;
+    res.colorTexture.dispose(); res.normalTexture.dispose();
+  }).catch(()=>{});
+}
+const openImg3DModal = () => { document.getElementById('modal-img3d').classList.add('open'); document.getElementById('img3d-status').style.display='none'; refreshImg3DPreview(); };
+document.getElementById('btn-open-img3d').onclick = openImg3DModal;
+document.getElementById('btn-exp-img3d').onclick = openImg3DModal;
+document.getElementById('btn-pick-img3d').onclick = () => document.getElementById('input-img3d-file').click();
+document.getElementById('input-img3d-file').onchange = e => {
+  const f = e.target.files?.[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { img3dCfg.dataUrl = String(r.result); document.getElementById('img3d-name').value = f.name.replace(/\.(png|jpe?g|webp)$/i,''); refreshImg3DPreview(); };
+  r.readAsDataURL(f); e.target.value = '';
+};
+document.querySelectorAll('[data-sample]').forEach(b => b.onclick = () => {
+  const s = makeSampleImage(b.dataset.sample);
+  img3dCfg.dataUrl = s.dataUrl; document.getElementById('img3d-name').value = s.name;
+  img3dCfg.removeBackground = b.dataset.sample === 'emblem';
+  document.getElementById('img3d-rmbg').checked = img3dCfg.removeBackground;
+  refreshImg3DPreview();
+});
+document.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => {
+  img3dCfg.shapeMode = b.dataset.shape;
+  document.querySelectorAll('[data-shape]').forEach(x => x.classList.toggle('active', x===b));
+});
+document.getElementById('img3d-depth').oninput = e => { img3dCfg.depth=+e.target.value; refreshImg3DPreview(); };
+document.getElementById('img3d-smooth').oninput = e => { img3dCfg.smoothing=+e.target.value; refreshImg3DPreview(); };
+document.getElementById('img3d-invert').onchange = e => { img3dCfg.invertDepth=e.target.checked; refreshImg3DPreview(); };
+document.getElementById('img3d-rmbg').onchange = e => { img3dCfg.removeBackground=e.target.checked; refreshImg3DPreview(); };
+document.getElementById('img3d-anim').onchange = e => { img3dAnim = e.target.value; };
+
+document.getElementById('btn-img3d-insert').onclick = () => {
+  const id = 'obj-img3d-'+Date.now();
+  project.objects.push({
+    id, name: document.getElementById('img3d-name').value || 'Model Foto 3D',
+    assetType: 'image_3d', image3dConfig: { ...img3dCfg },
+    position: [project.objects.length ? ((project.objects.length%3)*1.4-1.4) : 0, 0, 0],
+    rotation: [0,0,0], scale: [1,1,1], color: '#334155', roughness: 0.42, metalness: 0.25,
+    wireframe: false, animation: img3dAnim, exploded: 0, visible: true
+  });
+  selectedObjId = id; mode = 'studio';
+  document.getElementById('modal-img3d').classList.remove('open');
+  syncThreeObjects(); syncBgAndAr(); renderAllUI();
+};
+
+document.getElementById('btn-img3d-download-glb').onclick = async () => {
+  const st = document.getElementById('img3d-status');
+  st.style.display = 'block'; st.textContent = 'Menyusun geometri 3D, warna, tekstur & animasi ke .GLB...';
+  try {
+    const { group, sampled } = await buildImage3DGroup(img3dCfg, { color:'#334155', roughness:0.42, metalness:0.25, wireframe:false });
+    await exportGroupToGlb(group, document.getElementById('img3d-name').value || 'zky3d-foto-3d', img3dAnim);
+    disposeGroup(group); sampled.colorTexture.dispose(); sampled.normalTexture.dispose();
+    st.textContent = 'Berhasil! File .GLB (ruang 3D, warna, tekstur PBR & animasi) telah diunduh.';
+  } catch (err) { st.textContent = 'Gagal mengekspor .GLB.'; console.error(err); }
+};
+
+// ================= EXPLORE & SHARE MODALS =================
+function openExplore() {
+  const pg = document.getElementById('presets-grid'); pg.innerHTML = '';
+  PRESETS.forEach(p => {
+    const b = document.createElement('button'); b.type='button'; b.className='shape-opt';
+    b.innerHTML = `<div style="font-size:10px;color:#38bdf8">${p.subject}</div><div style="font-size:13px;font-weight:700;margin-top:2px">${p.title}</div><div style="font-size:11px;color:#94a3b8;margin-top:4px">${p.description}</div>`;
+    b.onclick = () => { loadProj(p); document.getElementById('modal-explore').classList.remove('open'); };
+    pg.appendChild(b);
+  });
+  const sw = document.getElementById('saved-projects-wrap'), sg = document.getElementById('saved-projects-grid');
+  sw.classList.toggle('hidden', savedProjects.length===0); sg.innerHTML = '';
+  savedProjects.forEach(sp => {
+    const d = document.createElement('div'); d.className='shape-opt';
+    d.innerHTML = `<div style="display:flex;justify-content:space-between"><strong>${sp.title}</strong><button type="button">🗑️</button></div>`;
+    d.querySelector('strong').onclick = () => { loadProj(sp); document.getElementById('modal-explore').classList.remove('open'); };
+    d.querySelector('button').onclick = () => { savedProjects = savedProjects.filter(x=>x.id!==sp.id); localStorage.setItem(STORAGE_KEY, JSON.stringify(savedProjects)); openExplore(); };
+    sg.appendChild(d);
+  });
+  document.getElementById('modal-explore').classList.add('open');
+}
+document.getElementById('btn-open-explore').onclick = openExplore;
+document.getElementById('btn-open-explore-brand').onclick = openExplore;
+document.getElementById('btn-exp-materi').onclick = openExplore;
+document.getElementById('btn-blank-project').onclick = () => {
+  loadProj({ id:'proj-'+Date.now(), title:'Proyek 3D Baru', subject:'Kustom Studio', description:'Kanvas kosong', backgroundPreset:'studio_dark',
+    objects:[{ id:'o1', name:'Alas Pameran', assetType:'pedestal', position:[0,0,0], rotation:[0,0,0], scale:[1,1,1], color:'#334155', roughness:0.35, metalness:0.6, wireframe:false, animation:'none', exploded:0, visible:true }],
+    annotations:[], slides:[] });
+  mode='studio'; syncBgAndAr(); renderAllUI(); document.getElementById('modal-explore').classList.remove('open');
+};
+
+document.getElementById('btn-open-share').onclick = () => {
+  document.getElementById('share-proj-name').textContent = project.title;
+  document.getElementById('share-status').textContent = '';
+  QRCode.toDataURL(window.location.href, { width: 200, margin: 2 }).then(u => document.getElementById('qr-img').src = u).catch(()=>{});
+  document.getElementById('modal-share').classList.add('open');
+};
+document.getElementById('btn-save-local').onclick = () => {
+  const copy = JSON.parse(JSON.stringify(project));
+  if (copy.id.startsWith('preset-')) copy.id = 'custom-'+Date.now();
+  savedProjects = [copy, ...savedProjects.filter(x => x.id !== copy.id)];
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(savedProjects));
+  document.getElementById('share-status').textContent = 'Tersimpan di browser perangkat!';
+};
+document.getElementById('btn-share-png').onclick = () => takeScreenshot('zky3d-studio');
+document.getElementById('btn-export-json').onclick = () => {
+  const b = new Blob([JSON.stringify(project, null, 2)], { type:'application/json' });
+  const u = URL.createObjectURL(b), a = document.createElement('a'); a.href=u; a.download='zky3d-project.json'; a.click(); URL.revokeObjectURL(u);
+};
+document.getElementById('btn-import-json').onclick = () => document.getElementById('input-json-file').click();
+document.getElementById('input-json-file').onchange = e => {
+  const f = e.target.files?.[0]; if (!f) return;
+  const r = new FileReader(); r.onload = () => { try { const p=JSON.parse(r.result); if(p?.objects){ loadProj(p); document.getElementById('share-status').textContent='Proyek JSON dimuat!'; } } catch{} }; r.readAsText(f);
+};
+
+// ================= BUILT-IN TUTORIAL VIDEO PLAYER & WEBM EXPORTER =================
+const TUT_CHAPTERS = [
+  { t:0, title:'1. Kenalan Zky3D Studio', desc:'Aplikasi Explore 3D, Studio Editor & AR untuk tugas kuliah — ringan di HP & tanpa token AI.' },
+  { t:5, title:'2. Mode Explore & Bedah 3D', desc:'Pilih materi siap pakai, klik pin anotasi bernomor, dan geser Bedah Lapisan (Exploded).' },
+  { t:10, title:'3. Ubah JPG/PNG Jadi 3D (.GLB)', desc:'Masuk Studio → Ubah JPG/PNG → 3D. Pilih Relief, Voxel, Medali, atau Silinder lalu ekspor .GLB!' },
+  { t:15, title:'4. Edit, Anotasi & Slide', desc:'Atur posisi, warna, animasi, pasang pin penjelasan di model, dan rekam slide kamera.' },
+  { t:20, title:'5. Mode AR Kamera HP', desc:'Aktifkan tab AR untuk memproyeksikan model 3D langsung ke meja lewat kamera belakang.' },
+  { t:25, title:'6. Anti-Lag & Bagikan QR', desc:'Aktifkan mode Hemat HP di tab Kinerja dan bagikan karya lewat QR Code atau file JSON.' },
+];
+let tutTime = 0, tutPlaying = false, tutTimer = null;
+const tutCanvas = document.getElementById('tut-canvas'), tutCtx = tutCanvas.getContext('2d');
+const tutChWrap = document.getElementById('tut-chapters');
+TUT_CHAPTERS.forEach((ch, idx) => {
+  const b = document.createElement('button'); b.type='button'; b.className='btn-outline'; b.style.height='28px'; b.style.fontSize='11px';
+  b.textContent = `00:${String(ch.t).padStart(2,'0')} Bab ${idx+1}`;
+  b.onclick = () => { tutTime = ch.t; drawTutorialFrame(tutTime); };
+  tutChWrap.appendChild(b);
+});
+
+function drawTutorialFrame(sec) {
+  const w=960, h=540, ch = [...TUT_CHAPTERS].reverse().find(c=>sec>=c.t) || TUT_CHAPTERS[0];
+  tutCtx.fillStyle='#0b0f17'; tutCtx.fillRect(0,0,w,h);
+  tutCtx.strokeStyle='#1e293b'; tutCtx.lineWidth=1;
+  for(let x=0;x<w;x+=48){ tutCtx.beginPath(); tutCtx.moveTo(x,0); tutCtx.lineTo(x,h); tutCtx.stroke(); }
+  for(let y=0;y<h;y+=48){ tutCtx.beginPath(); tutCtx.moveTo(0,y); tutCtx.lineTo(w,y); tutCtx.stroke(); }
+
+  tutCtx.fillStyle='#0f1623'; tutCtx.fillRect(42,60,470,400);
+  tutCtx.strokeStyle='#38bdf8'; tutCtx.lineWidth=2; tutCtx.strokeRect(42,60,470,400);
+  tutCtx.fillStyle='#38bdf8'; tutCtx.font='bold 16px sans-serif'; tutCtx.fillText('PANDUAN ZKY3D STUDIO', 70, 105);
+  tutCtx.fillStyle='#fff'; tutCtx.font='bold 26px sans-serif'; tutCtx.fillText(ch.title, 70, 148);
+  tutCtx.fillStyle='#cbd5e1'; tutCtx.font='18px sans-serif';
+  const words = ch.desc.split(' '); let line='', ly=205;
+  words.forEach(wd => {
+    if (tutCtx.measureText(line+wd).width > 410) { tutCtx.fillText(line,70,ly); line=wd+' '; ly+=28; }
+    else line+=wd+' ';
+  });
+  tutCtx.fillText(line,70,ly);
+
+  // Animated 3D cube illustration on the right
+  const cx=730, cy=260, ang=sec*0.9;
+  const pts = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]].map(([x,y,z]) => {
+    const rx = x*Math.cos(ang)-z*Math.sin(ang), rz = x*Math.sin(ang)+z*Math.cos(ang);
+    const ry = y*Math.cos(0.4)-rz*Math.sin(0.4), fz = y*Math.sin(0.4)+rz*Math.cos(0.4);
+    return [cx + rx*95, cy + ry*95, fz];
+  });
+  tutCtx.strokeStyle='#10b981'; tutCtx.lineWidth=3;
+  [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].forEach(([a,b]) => {
+    tutCtx.beginPath(); tutCtx.moveTo(pts[a][0],pts[a][1]); tutCtx.lineTo(pts[b][0],pts[b][1]); tutCtx.stroke();
+  });
+
+  // Progress & watermark
+  tutCtx.fillStyle='#1e293b'; tutCtx.fillRect(42,485,876,8);
+  tutCtx.fillStyle='#38bdf8'; tutCtx.fillRect(42,485,876*Math.min(1,sec/30),8);
+  tutCtx.fillStyle='#94a3b8'; tutCtx.font='600 14px sans-serif';
+  tutCtx.fillText('© 2026 zkydev · IG: @pandurizkyprasistyo', 42, 520);
+}
+
+document.getElementById('btn-open-guide').onclick = () => {
+  document.getElementById('modal-guide').classList.add('open');
+  drawTutorialFrame(tutTime);
+};
+document.getElementById('btn-tut-play').onclick = () => {
+  tutPlaying = !tutPlaying;
+  if (tutPlaying) {
+    tutTimer = setInterval(() => { tutTime = (tutTime+0.1)%30; drawTutorialFrame(tutTime); }, 100);
+  } else clearInterval(tutTimer);
+};
+document.getElementById('btn-tut-record').onclick = () => {
+  const st = document.getElementById('tut-status');
+  if (!tutCanvas.captureStream || !window.MediaRecorder) { st.textContent='Browser tidak mendukung rekam MediaRecorder.'; return; }
+  st.textContent = 'Merekam video tutorial 12 detik... mohon tunggu.';
+  const stream = tutCanvas.captureStream(24), rec = new MediaRecorder(stream, { mimeType:'video/webm' }), chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => {
+    const b = new Blob(chunks, { type:'video/webm' }), u = URL.createObjectURL(b), a = document.createElement('a');
+    a.href=u; a.download='Tutorial-Zky3D-Studio-zkydev.webm'; a.click(); URL.revokeObjectURL(u);
+    st.textContent = 'Video tutorial .WEBM berhasil diunduh!';
+  };
+  rec.start(); let t = 0;
+  const iv = setInterval(() => {
+    t += 0.25; drawTutorialFrame((t/12)*30);
+    if (t >= 12) { clearInterval(iv); rec.stop(); }
+  }, 100);
+};
+
+// Boot initial scene
+loadProj(PRESETS[0]);
+</script>
+</body>
+</html>
